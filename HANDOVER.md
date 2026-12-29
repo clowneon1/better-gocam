@@ -75,8 +75,8 @@ First run: Mac passed every step including the installer. Windows failed in the 
 - Recording to the memory card is **blocked on the real camera** (see "Open problem"). Recording to this computer should not be affected, because it never uses the shutter.
 - The live picture stays H.264. The window decodes it with WebCodecs, and FFmpeg is only used to repack a recording as `.mp4`. The camera stops about two seconds after the last viewer (window, recording or other app) leaves. Not confirmed: that a minimized desktop window counts as hidden.
 - The user approved the look of `design/webcam.html`, Rust + Tauri, and releases for **Windows and Mac**.
-- On GitHub as a **private** repository, `clowneon1/better-gocam`. The user will make it public once happy with the result. Licence: MIT (chosen by the agent, for the user to confirm).
-- The website is designed and tested (`ui/site`), but not live: see "Going public".
+- **Public since 2026-12-29**, on the user's word: https://github.com/clowneon1/better-gocam. Licence: MIT.
+- The website is live: https://clowneon1.github.io/better-gocam/. A push that changes `ui` publishes it again.
 
 How the tabs work (`crates/service/src/engine.rs`):
 
@@ -194,16 +194,11 @@ Run in this order; the interface must be built first.
 
 Not automated, check by hand: start with Windows (switch it on, sign in again, only the tray icon appears), hotkeys inside a full-screen game, clicking the tray icon and its menu, the installer itself, "Show in folder", and anything on a Mac.
 
-## Going public
+## Public repository and website
 
-The headline is "Unlock your GoPro as a webcam", after the user's own suggestion.
+The headline is "Unlock your GoPro as a webcam", after the user's own suggestion. The website and README say "Simulated camera only" for everything not yet seen on a real camera. After the user has tried it, update the table in both, matched to "What has been checked", and retake `docs/demo-*.png` if the page changed. There is no release with a ready-made installer yet.
 
-1. The website and README are rewritten around the webcam (2026-12-29). They say "Simulated camera only" for everything not yet seen on a real one. After the user has tried it, update both tables and retake `docs/demo-*.png` if the page changed.
-2. Before that, the user still has to confirm the MIT licence. Keep the comparison with GoPro Webcam (`#compare` and `README.md`; facts from GoPro's support page, read 2026-12-29) and "What works today" in `ui/site/index.html` and the table in `README.md` matched to "What has been checked".
-3. Make the repository public. Everything here, this file and the full history included, becomes readable by anyone.
-4. In Settings, Pages, set the source to GitHub Actions, then run the "Website" workflow. It skips itself while the repository is private.
-
-Never commit the camera's serial number, MAC address or real address, or anyone's email. Commits use GitHub's no-reply address (set in this copy's git config).
+Everything here, this file and the full history included, can be read by anyone. Never commit the camera's serial number, MAC address or real address, or anyone's email. Commits use GitHub's no-reply address (set in this copy's git config).
 
 ## Releasing
 
@@ -383,7 +378,7 @@ Update: the HERO12 option values are now in `fixtures/hero12/settings.json`, cop
    Then measure CPU, GPU and memory of all processes against GoPro Webcam (installed on this PC) with the same camera and OBS. Count `svchost` (FrameServer) and the WebView2 helpers too. Run the real-camera tests with the user's OK.
 2. With the user's OK, run the real-camera tests, and record a short clip to this computer.
 3. Solve the open problem above with the user, then check memory card recording.
-4. Go public when the user says so (see "Going public").
+4. Publish the installer as a GitHub release once the user has tried it on the real camera, and link it from the website ("Get it") and README.
 
 ## Open questions, to be answered on the real camera
 
