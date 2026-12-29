@@ -1,27 +1,53 @@
-# GoPro Studio
+# Better GoCam
 
-Run a GoPro HERO12 Black from your computer over USB: live picture, every recording setting, presets, and the original file copied to your computer after recording.
+**Unlock your GoPro as a webcam.** Use a HERO12 Black in OBS, Zoom and other apps over USB, with color presets, grading, zoom, mirror and freeze. For Windows, free and open source.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/demo-dark.png"><img src="docs/demo-light.png" alt="The website demo: a sample kayak scene with resolution, frame rate, lens and record controls"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/demo-dark.png"><img src="docs/demo-light.png" alt="The website demo: a drawn person at a desk, with a row of color presets, a zoom slider and a mirror button"></picture>
 
-*The interactive demo from the website. The scene is drawn, not camera footage.*
+*The interactive demo from the website. The person is drawn, not camera footage. The presets are the app's own.*
 
-**Early version.** Recording has so far worked only on the simulated camera, not on a real one.
+## What it does
+
+- **Presets:** twelve looks with a live thumbnail each, and your own, saved with the lens and zoom.
+- **Color:** light, warmth, saturation, sharpness, color wheels, a curve, filters with a strength, and your own `.cube` files.
+- **Framing:** four lenses, zoom, move, straighten, rotate and mirror.
+- **Freeze:** the picture stands still while you step away. Hotkeys for this and for your presets work in every app.
+- **Tray:** close the window and other apps keep the picture. It can start with Windows.
+- **Recording tab:** save the 1080p picture and sound to your computer (as `.mp4` when FFmpeg is installed, otherwise `.ts`), or record up to 5.3K on the camera's card and copy the file over.
+- **Light:** nothing extra runs while the colors and position are unchanged. "Use graphics card" can be switched off.
+
+## What works today
+
+**Early version.** We only say "real camera" when we have seen it happen on one.
 
 | Feature | Tested on |
 |---|---|
-| Connect by itself over USB | Real camera |
-| Live picture, 1080p at 25 fps | Real camera |
-| Settings and presets, with choices that don't fit dimmed | Real camera |
-| Record video, take photos, mark highlights | Simulated camera only |
-| Copy the original file to your computer | Simulated camera only |
+| Connects by itself over USB | Real camera |
+| Live webcam picture in 1080p | Real camera |
+| Shows up as a camera in OBS | Real camera |
+| Presets, color, grading and filters | Simulated camera only |
+| Zoom, move, rotate, mirror, freeze | Simulated camera only |
+| Saved presets and hotkeys | Simulated camera only |
+| Record the webcam picture and sound to the computer | Simulated camera only |
+| Record on the memory card and copy the file | Simulated camera only |
+| In Zoom, Meet and Teams | Not tested yet |
 | Mac version | Not tested yet |
-| Webcam for Zoom, Meet and OBS | Planned |
-| Browse files on the camera | Planned |
 
-## About 4K
+## Next to GoPro's own app
 
-The live picture a HERO12 sends over USB stops at 1080p. For 4K and 5.3K, the camera records to its own memory card and the app copies the original file over the cable.
+| | GoPro Webcam 1.2.2.867 for Windows | Better GoCam |
+|---|---|---|
+| Picture settings | Lens | Lens, resolution, anti-flicker, color, grading, filters, sharpness |
+| Framing | No | Zoom, move, rotate, mirror, freeze |
+| Presets and hotkeys | No | Yes |
+| Record while it is a webcam | No | Yes, to the computer |
+| Largest webcam picture | 1080p | 1080p, the camera's limit over USB |
+| Cameras | HERO8 to HERO13 | HERO12 only |
+| Mac | Yes | Not yet |
+| Tried in Zoom, Meet and Teams | Yes | Not yet, only OBS |
+| Open source | No | Yes |
+
+Source: [GoPro's support page](https://community.gopro.com/s/article/GoPro-Webcam?language=en_US), read on 29 December 2026.
 
 ## Build it
 
@@ -34,7 +60,7 @@ npm run build
 npm run tauri -- build
 ```
 
-The installer ends up in `target/release/bundle`.
+The installer ends up in `target/release/bundle`. It asks for administrator rights, because Windows only shows a camera to other apps when it is installed for the whole computer.
 
 ## Try it without a camera
 

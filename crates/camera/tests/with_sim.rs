@@ -49,6 +49,22 @@ async fn puts_the_old_value_back_if_a_probe_is_accepted() {
     assert_eq!(s.with(|x| x.setting(2)), 1);
 }
 #[tokio::test]
+async fn runs_the_webcam() {
+    let (s, c) = pair().await;
+    c.webcam_start(12, 4, 18999).await.unwrap();
+    assert!(c.webcam_running().await.unwrap());
+    assert_eq!(s.with(|x| x.webcam), Some((12, 4)));
+    c.webcam_exit().await.unwrap();
+    assert!(!c.webcam_running().await.unwrap());
+}
+#[tokio::test]
+async fn webcam_refusals_carry_the_camera_error() {
+    let (_s, c) = pair().await;
+    assert_eq!(c.webcam_start(1, 4, 18999).await.unwrap_err(), CameraError::Webcam(6), "4K");
+    c.usb_control(true).await.unwrap();
+    assert_eq!(c.webcam_start(12, 4, 18999).await.unwrap_err(), CameraError::Webcam(7));
+}
+#[tokio::test]
 async fn unplugged_camera_is_reported() {
     let (s, c) = pair().await;
     s.with(|x| x.faults.offline = true);

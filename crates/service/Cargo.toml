@@ -5,6 +5,7 @@ edition.workspace = true
 
 [dependencies]
 camera = { path = "../camera" }
+look = { path = "../look" }
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -16,6 +17,12 @@ rand = "0.9"
 rust-embed = "8"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 socket2 = "0.6"
+
+[target.'cfg(windows)'.dependencies]
+vcam = { path = "../vcam" }
+
+[target."cfg(windows)".dev-dependencies]
+vcam = { path = "../vcam" }
 
 [dev-dependencies]
 sim = { path = "../sim" }

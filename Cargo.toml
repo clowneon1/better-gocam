@@ -1,7 +1,7 @@
 [workspace]
 resolver = "2"
-members = ["crates/camera", "crates/sim", "crates/service", "src-tauri"]
-default-members = ["crates/camera", "crates/sim", "crates/service"]
+members = ["crates/camera", "crates/sim", "crates/look", "crates/vcam", "crates/service", "src-tauri"]
+default-members = ["crates/camera", "crates/sim", "crates/look", "crates/vcam", "crates/service"]
 
 [workspace.package]
 version = "0.1.0"
@@ -19,3 +19,9 @@ bytes = "1"
 [profile.release]
 strip = true
 lto = "thin"
+
+# Touches every pixel, so it is too slow for tests without this.
+[profile.dev.package.look]
+opt-level = 3
+[profile.dev.package.vcam]
+opt-level = 3

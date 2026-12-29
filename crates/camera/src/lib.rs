@@ -26,6 +26,10 @@ pub const ALLOWED: &[&str] = &[
     "/gopro/media/list",
     "/gopro/media/last_captured",
     "/gopro/media/hilight/moment",
+    "/gopro/webcam/start",
+    "/gopro/webcam/stop",
+    "/gopro/webcam/exit",
+    "/gopro/webcam/status",
 ];
 const DOWNLOADS: &str = "/videos/DCIM/";
 
@@ -39,6 +43,8 @@ pub enum CameraError {
     Forbidden(String),
     /// `options` holds what the camera says it would accept instead.
     Rejected { code: i64, options: Vec<Choice> },
+    /// The webcam reported this error number.
+    Webcam(i64),
     Http(u16),
     BadReply(String),
 }
@@ -53,6 +59,7 @@ impl fmt::Display for CameraError {
                 let names: Vec<_> = options.iter().map(|o| o.name.as_str()).collect();
                 write!(f, "The camera does not allow that right now. It allows: {}.", names.join(", "))
             }
+            Self::Webcam(c) => write!(f, "The camera did not start its webcam picture (webcam error {c})."),
             Self::Http(c) => write!(f, "The camera refused the request (error {c})."),
             Self::BadReply(_) => write!(f, "The camera sent a reply this app does not understand."),
         }
@@ -126,6 +133,24 @@ impl Client {
     pub async fn load_preset(&self, id: i64) -> Result<()> { self.act("/gopro/camera/presets/load", &[("id", id.to_string())]).await }
     pub async fn preview_start(&self, port: u16) -> Result<()> { self.act("/gopro/camera/stream/start", &[("port", port.to_string())]).await }
     pub async fn preview_stop(&self) -> Result<()> { self.act("/gopro/camera/stream/stop", &[]).await }
+
+    /// Starts the webcam picture. USB control must be off. `res` is 7 (720p) or 12 (1080p).
+    pub async fn webcam_start(&self, res: i64, lens: i64, port: u16) -> Result<()> {
+        let r = self.get("/gopro/webcam/start", &[("res", res.to_string()), ("fov", lens.to_string()), ("port", port.to_string()), ("protocol", "TS".into())]).await?;
+        let code = r.status();
+        // Refusals can arrive with an error number, whatever the HTTP status.
+        let error = serde_json::from_str::<WebcamReply>(&r.text().await?).unwrap_or_default().error;
+        if error != 0 { Err(CameraError::Webcam(error)) } else if code.is_success() { Ok(()) } else { Err(CameraError::Http(code.as_u16())) }
+    }
+    /// Stops the webcam and leaves webcam mode, so the camera can record again.
+    pub async fn webcam_exit(&self) -> Result<()> {
+        self.act("/gopro/webcam/stop", &[]).await?;
+        self.act("/gopro/webcam/exit", &[]).await
+    }
+    pub async fn webcam_stop(&self) -> Result<()> { self.act("/gopro/webcam/stop", &[]).await }
+    pub async fn webcam_running(&self) -> Result<bool> {
+        Ok(matches!(self.json::<WebcamReply>("/gopro/webcam/status").await?.status, 2 | 3))
+    }
 
     pub async fn set(&self, setting: i64, option: i64) -> Result<()> {
         let r = self.get("/gopro/camera/setting", &[("setting", setting.to_string()), ("option", option.to_string())]).await?;

@@ -12,17 +12,18 @@ export function begin(name: string, args: string[]) {
   const url = new Promise<string>((ok, no) => { p.stdout.on('data', d => { const u = /http:\S+/.exec(String(d)); if (u) ok(u[0]); }); p.on('exit', c => no(new Error(`${name} exited: ${c}`))); });
   return { p, url };
 }
-export const test = base.extend<{ app: App }>({
-  app: async ({ page }, use, info) => {
+export const test = base.extend<{ app: App; tab: 'webcam' | 'record' }>({
+  tab: ['webcam', { option: true }],
+  app: async ({ page, tab }, use, info) => {
     const dir = mkdtempSync(join(tmpdir(), 'studio-')), sim = begin('sim', ['0']), cam = await sim.url;
-    const app = begin('service', ['--camera', cam, '--save', dir, '--preview-port', String(18600 + info.parallelIndex)]);
+    const app = begin('service', [...(tab === 'record' ? ['--record'] : []), '--camera', cam, '--save', dir, '--data', `${dir}-data`, '--preview-port', String(18600 + info.parallelIndex), '--output', `Local\\GoCamUi-${process.pid}-${info.testId}`]);
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(await app.url);
     await expect(page.getByText('HERO12 Black')).toBeVisible();
     await use({ page, dir, fault: q => fetch(`${cam}/sim/fault?${q}`), camera: p => fetch(cam + p).then(r => r.json()) });
     for (const x of [app.p, sim.p]) { const gone = new Promise(r => x.once('exit', r)); x.removeAllListeners('exit'); const g = new Promise(r => x.once('exit', r)); x.kill(); await Promise.race([gone, g]); }
-    rmSync(dir, { recursive: true, force: true });
+    for (const d of [dir, `${dir}-data`]) rmSync(d, { recursive: true, force: true });
     expect(errors).toEqual([]);
   },
 });

@@ -1,14 +1,89 @@
-# GoPro Studio: handover
+# Better GoCam: handover
 
-Written 2026-12-29. "GoPro Studio" (`gopro-studio`) is a working name.
+Written 2026-12-29. Better GoCam (repository `better-gocam`) was called GoPro Studio before. The local folder is still `gopro-studio`.
+
+## Direction (2026-12-29)
+
+One app with two tabs at the top: **Webcam**, the main one, and **Recording**. The user first dropped recording, then asked to keep it in its own tab, with two places to record to:
+
+- **This computer:** saves the live 1080p webcam picture and sound. No memory card and no camera shutter involved.
+- **Memory card:** every camera setting, up to 5.3K, with optional automatic transfer to the PC. (The user wrote "ssd"; taken to mean the camera's SD card.)
+
+- The user renamed the repository to **better-gocam** (2026-12-29). The app is renamed too.
+- **Low load is a main rule:** the user streams and plays games at the same time and does not want much GPU work. No AI upscaling, background blur or face tracking. **On everything GoPro Webcam also does, the load must be equal or lower. New features may cost more.** GoPro Webcam has not been measured yet; do that first, with the same camera, in OBS, beside the same game, counting helper processes. Targets, not yet measured: under 3% GPU and under 3% CPU at 1080p. Replace the MJPEG preview, use the hardware video decoder, and stop the preview when the window is hidden.
+
+### Live video, measured on the real camera
+
+The camera has two live channels, both H.264 in MPEG-TS over UDP:
+
+| | Webcam channel (`/gopro/webcam/start`, USB control off) | Preview channel (`/gopro/camera/stream/start`, USB control on) |
+|---|---|---|
+| Size | 1920x1080 (720 also listed) | 1920x1080; **1920x1680 in 8:7**; 1920x1440 in 4:3; 1080x1920 in 9:16 |
+| Frame rate | 25 at 50 Hz | 25 at 50 Hz, 29.97 at 60 Hz, also when the camera is set to 50 or 60 fps |
+| Data rate | about 6.5 Mbit/s | about 3.3 Mbit/s |
+| Sound | **Yes**, AAC stereo 48 kHz, about -31 dB in a quiet room | Track present but silent (-91 dB) |
+| Lenses | Wide, Narrow, SuperView, Linear | Wide, SuperView, HyperView, Linear, horizon lock |
+| Color | Not tested | Log clearly changes the picture; HDR little visible difference |
+
+- **No live 4K.** `webcam/start` with res 1, 100, 18 or 4 returns 400, error 6, and `supported_settings` lists only 720 and 1080. Setting the camera to 4K or 5.3K does not enlarge the preview.
+- HyperView is refused at 1080p25 but works at 5.3K25. Horizon leveling (8) was refused at 1080p25 and 5.3K25; horizon lock (10) works.
+- `digital_zoom` works on the preview.
+- Setting 43 (webcam lens) cannot be set directly (500); it follows `fov` in `webcam/start`.
+- The user's USB link reports 426 Mbit/s (USB 2 class) and moved 200 to 280 Mbit/s in a 6 MB test. Live video needs under 7, so the cable is not the limit.
+
+### Clarity, compared on the real camera
+
+One scene in dim indoor light, single frames, judged by eye:
+
+- **The webcam channel is clearly sharper than the preview channel** (thin lines and fur on a small poster survive only there). Make it the default.
+- **Tighter lenses and camera zoom showed no extra detail** on small text on a nearby monitor: Wide, Linear, Narrow, zoom 50 and 100 were equally unreadable once enlarged. Do not advertise them as sharper. The monitor was close and at an angle, so focus may have been the limit; not settled for a person at normal distance.
+- `digital_zoom` returns 500 on the webcam channel (tried with USB control off), and zoom set beforehand does not carry over. Zoom there has to be done on the PC.
+- 8:7 adds height, not clarity. The user does not care about a wider or taller canvas.
+
+- **The webcam channel ignores Log.** Setting 184=2 was accepted, but brightness and saturation did not change (mean Y 82.8 against 83.1). Log only works on the softer preview channel.
+- Anti-flicker 60 Hz makes the webcam channel run at 29.97 fps instead of 25.
+
+### Webcam scope agreed in discussion (2026-12-29), built
+
+For a mounted camera, on the webcam channel: zoom and position, rotate, mirror, the four webcam lenses, color correction, color grading, filters (`.cube` LUTs), sharpening, anti-flicker, saved looks with hotkeys, tray icon, start with Windows, automatic reconnect. Dropped from the webcam: stabilization, horizon lock, HyperView, vertical and 8:7, "be right back", AI features. Microphone: not a main feature, maybe later. Build all color controls into one lookup table so the load stays the same however many are used. Proposed: Windows' own video decoder instead of FFmpeg, and a window that exists only while open. 
+
+### Plan and design
+
+Design: `design/webcam.html`, clickable, with working picture controls on a drawn sample scene. The black strip is not part of the app. The user liked the earlier design (`design/prototype.html`) and asked for its style to be kept, so do not turn this into a sidebar editor:
+
+- Large picture with a glow around it. A floating dock below with three groups (Frame, Color, Grading), each showing its values in large type. The former record button is now Freeze.
+- Clicking a value opens a low, wide pop-up. Keep pop-ups low so the face stays visible while adjusting it.
+- A side panel with looks as live thumbnails, settings and hotkeys. It can be hidden.
+- "Fix automatically" and "Click something white" use fixed values, and "Add a filter file" does nothing in the prototype.
+
+1. **Done:** two tabs, webcam channel (lens, 1080p or 720p, light flicker), recording to this computer, simulated webcam, new name.
+2. **Works in OBS with the real camera** (2026-12-29), through our own Windows 11 virtual camera. See "The camera for other apps". Still to do: Zoom, unplugging while OBS is open, and the load comparison with GoPro Webcam.
+3. **Built (2026-12-29):** lens, light flicker, tray icon, automatic reconnect, remembered choices, zoom, position, rotate, mirror, freeze, presets with hotkeys, start with Windows. See "Position and freeze" and "Hotkeys and start with Windows". Still to do: measure the load beside a game.
+4. **Built (2026-12-29):** color, grading wheels and curve, filters, `.cube` files, sharpening, compare, automatic fix, white picker. See "Colors".
+5. Installer, website, README and comparison: done. Still open: the Windows cloud tests (next push shows whether the lighter website demo helped). Mac later.
+
+Targets, not measured: installer under 10 MB, memory under 60 MB with the window closed, under 3% CPU and GPU. Every step needs unit and automated tests, including a load test.
+
+### Cloud builds
+
+First run: Mac passed every step including the installer. Windows failed in the browser tests: the website demo and live picture were too slow on that machine. The demo no longer animates, so it should be much lighter; not run in the cloud since.
 
 ## Status
 
-- **Studio mode is built**, runs as a Windows desktop app, and has an installer. Webcam mode and Files are not started; their tabs are hidden.
-- **Blocked on the real camera: it refuses to start any photo or video** (see "Open problem" below). Everything else Studio does was accepted.
-- The user approved design version 2, Rust + Tauri, and Studio first. The app must be releasable on **Windows and Mac**.
-- On GitHub as a **private** repository, `clowneon1/gopro-studio`. The user will make it public once happy with the result. Licence: MIT (chosen by the agent, for the user to confirm).
+- Both tabs are built and pass on the simulated camera. The camera for other apps is installed on this PC and works in OBS 32 with the real HERO12.
+- **The new webcam code has not run on the real camera.** The same commands in the same order did work there from the probe scripts. Check with the real-camera tests below.
+- Recording to the memory card is **blocked on the real camera** (see "Open problem"). Recording to this computer should not be affected, because it never uses the shutter.
+- The live picture stays H.264. The window decodes it with WebCodecs, and FFmpeg is only used to repack a recording as `.mp4`. The camera stops about two seconds after the last viewer (window, recording or other app) leaves. Not confirmed: that a minimized desktop window counts as hidden.
+- The user approved the look of `design/webcam.html`, Rust + Tauri, and releases for **Windows and Mac**.
+- On GitHub as a **private** repository, `clowneon1/better-gocam`. The user will make it public once happy with the result. Licence: MIT (chosen by the agent, for the user to confirm).
 - The website is designed and tested (`ui/site`), but not live: see "Going public".
+
+How the tabs work (`crates/service/src/engine.rs`):
+
+- `Mode` is `webcam`, `record` (memory card) or `computer`. The first and last share the webcam channel, so switching between them does not restart the picture.
+- The webcam needs USB control off, camera settings need it on. Changing light flicker leaves webcam mode for a moment, sets it, and returns.
+- Tabs are locked while recording. If the camera is already recording when the app connects, the app opens on Recording and does not interrupt it.
+- Recording here (`saver.rs`) writes the stream untouched to `GoCam DATE TIME.ts`, then repacks it as `.mp4`. The `.ts` survives a crash and is kept if repacking fails. Unplugging the camera or closing the app saves what was recorded.
 
 ### Open problem: the camera refuses to record
 
@@ -28,28 +103,81 @@ Check afterwards with `cargo test -p camera --test real -- --ignored --test-thre
 | Change resolution to 5.3K; dim frame rates it cannot do | Yes | Yes |
 | Load a preset | Yes, by direct call | Yes |
 | Several settings changed quickly (clicks are queued, `ui/src/queue.ts`) | Not tried | Yes |
-| Record, stop, highlight, photo, copy to the PC | **No, camera refuses** | Yes |
+| Webcam tab: lens, quality, light flicker, switching tabs | Not with the app; the commands work | Yes |
+| Record the webcam picture and sound to the PC | Not tried | Yes |
+| Colors, grading, filters, sharpening, in the window and for other apps | **Not tried** | Yes |
+| Remembered choices, Linear at start, graphics card switch, tray | Not tried | Yes |
+| Zoom, position, rotate, mirror, freeze, own presets, hotkeys | **Not tried** | Yes |
+| Record to the card, stop, highlight, photo, copy to the PC | **No, camera refuses** | Yes |
 | Live picture while recording | **Unknown** | Assumed |
 | Set the clock | Not tried, needs the user's OK | Yes |
 | Unplugged, hot, no card, cut download | Not tried | Yes |
 
-All 74 default tests passed on 2026-12-29 (20 interface unit, 38 Rust, 15 browser, 1 desktop window), and the real-camera settings test passed. The real-camera recording test has not been run since the camera began refusing.
+All default tests passed on 2026-12-29 on Windows: 50 interface unit, 105 Rust, 41 browser (app and website), and the desktop window test (tray, remembered choices, real hotkey presses). The simulated picture is now full range BT.709 like the real one. The installer is about 3 MB. The real-camera tests have not been run with this version. `VirtualCamera::start` and `src-tauri/camera.nsh` have no automated run, because they need administrator rights: check them by hand by installing.
+
+### Colors
+
+- `crates/look` turns the whole look (light, warmth, tint, saturation, wheels, curve, filter) into **one 33x33x33 color table**. More changes do not mean more work. Sharpening is separate.
+- Other apps: `crates/vcam/src/paint.rs` applies the table in two small Direct3D 11 passes right after decoding. `crates/look/src/nv12.rs` does the same on the processor. A test compares the two. With nothing changed, neither runs.
+- The window: `ui/src/paint.ts` (WebGL2) uses the same table, from `/api/look`. Only the Webcam tab shows the colors. Recordings keep the camera's own colors, and the panel says so.
+- Slider markup holds no values (`ui/src/color.ts`), so the camera's status every second cannot interrupt a drag.
+- **Presets** (`PRESETS` in `ui/src/look.ts`) are at the top of the side panel, each with a live thumbnail. One click sets contrast, saturation, grading and filter; exposure, white balance and sharpness stay, because they fit the room. The user did not find the filters inside Color, so keep presets visible. 
+- **Your presets** (user's request): "Save current as preset" stores every color choice, the lens and the position under a name, up to 50, in `settings.json`. The same name replaces it. Deleting asks first. Using one with another lens restarts the picture (about 3 s).
+- Filters are our own: Natural, Soft portrait, Clean daylight, Golden hour, Soft film, Warm film, Teal and orange, Crisp, Cool night, Grayscale, Black and white. The user asked for natural presets from the web; no pack was found whose licence clearly allows shipping it in an MIT app, so none was copied. Users can add `.cube` files (1D or 3D).
+- If this computer falls behind, some pictures are skipped so the delay cannot grow, but at least every fifth is shown (`pace` in `output.rs`). A first version skipped all of them and froze.
+- Not possible to remove an added filter in the app yet; delete its file from the `filters` folder.
+
+### Position and freeze
+
+- `crates/look/src/view.rs` turns zoom (1 to 4), position, straighten (15 degrees either way), quarter turns and mirror into six numbers (`Place`) that say where each shown point comes from. The picture always fills the frame. Left and right are as seen on the screen, also when mirrored.
+- The graphics card uses them in the same two passes as the colors, so there is no extra pass. The processor version is `move_nv12`, and a test compares the two. The window uses the same numbers (`ui/src/paint.ts`). Both glide to a new zoom (`glide`, once in Rust and once in `ui/src/view.ts`; keep them alike).
+- In the window: scroll on the picture to zoom, drag to move. Recordings are not zoomed or turned, just as they keep the camera's colors.
+- **Freeze** keeps the last picture in other apps, even with the camera unplugged. It is not remembered. Known gap: an app that opens the camera while the picture is already frozen first gets one current picture, then stands still.
+
+### Hotkeys and start with Windows
+
+- Both are checkboxes under Settings, shown only by the desktop app (`Config.desktop`). Hotkeys are **off at first**, because they take keys from other apps: Ctrl+Alt+1 to 9 for the user's presets in order, Ctrl+Alt+F to freeze. Keys another app already uses are named under the checkbox.
+- `follow` in `src-tauri/src/main.rs` applies them. Tests (`STUDIO_CAMERA`) use Ctrl+Alt+Shift and never touch the computer's start.
+- Start with Windows runs the app with `--hidden`: only the tray icon. The state is read from Windows, not from `settings.json`. The uninstaller removes it.
+
+### Settings that are remembered
+
+- `%APPDATA%\Better GoCam\settings.json`: lens, quality, colors, position, own presets, hotkeys on or off, automatic transfer, graphics card. Added filters are in `filters` beside it. The webcam starts with **Linear** (the user's choice), whatever the camera had. Light flicker is remembered by the camera itself. Theme, side panel and "record to" are kept by the window. The app always opens on the Webcam tab.
+- "Use graphics card" (user's request, as in GoPro Webcam) shows the card's name. Off moves the decoding and the colors for other apps to the processor, and the window's decoding too. The window still draws colors with WebGL. GoPro's app lets people choose between several cards; ours uses Windows' first one.
+- 30 fps at 50 Hz is not possible: the camera ties 50 Hz to 25 fps and 60 Hz to 29.97 (user asked, 2026-12-29).
+
+### Tray
+
+Closing the window removes it from memory; the app stays in the tray and other apps keep the camera. A click on the icon or starting the app again brings the window back. The menu has Open and Quit. `better-gocam.exe --quit` closes a running copy properly; the uninstaller uses it.
+
+### The camera for other apps (`crates/vcam`)
+
+- `vcam.dll` is loaded by Windows' camera service (FrameServer). The app registers it with `MFCreateVirtualCamera`, lifetime System, so it **stays in Windows when the app closes** (plain grey). With lifetime Session, OBS froze when the app closed and did not recover on reopening. The uninstaller runs `better-gocam.exe --remove-camera`. The installer puts the file in Program Files and under HKLM (`src-tauri/camera.nsh`), so it is per machine.
+- The service side creates shared memory (`Global\\BetterGoCam`) while an app has the camera open. That tells `crates/service/src/output.rs` to decode (graphics card first, processor as fallback) and write NV12 pictures. Nobody looking means no decoding.
+- GoPro sends full range color. It is converted to the 16 to 235 range webcam apps expect.
+- Offered sizes: 1080p and 720p, NV12, 30 fps. Measured: 0.5 ms to put and 0.9 ms to take a 1080p picture; 4 ms to enlarge 720p.
+- Real camera stream, measured 2026-12-29: H.264 High, 1080p25, full range BT.709, a key picture every 13, first packet after 2.75 s, no PES length. `crates/service/src/ts.rs` reads it.
+- **Checked on the real camera, 2026-12-29:** opened through DirectShow it gives exactly 25.0 new pictures a second at 1080p, range 16 to 235. OBS shows it within half a second, right way up. A lens change holds the picture about 2.7 s, the time the camera needs.
+- On this PC (RTX 3070) the window's WebCodecs decoder fails on the real stream with the graphics card ("Decoding error") and works in software. `ui/src/video.ts` moves to software by itself. The simulated stream does not show this. Why the card refuses it is not known; the app's own decoder for OBS does use the card.
+- `STUDIO_CAMERA` (tests) never registers a camera in Windows. `service --output NAME` uses only the shared memory.
 
 ## Code
 
 | Folder | What it is |
 |---|---|
 | `crates/camera` | Camera client. Every call goes through one list of allowed paths, so firmware update and delete cannot be called |
-| `crates/sim` | Simulated HERO12 built on `fixtures/hero12`. Run `sim 8080`. Faults: `/sim/fault?hot=1&no_card=1&offline=1&refuse_shutter=1&reset=1` |
+| `crates/look` | Colors and position: the look, filters, `.cube` files, the table made from them, zoom and rotation |
+| `crates/vcam` | The camera for other apps, the decoder, and the graphics card work (Windows) |
+| `crates/sim` | Simulated HERO12 built on `fixtures/hero12`. Run `sim 8080`. Faults: `/sim/fault?hot=1&no_card=1&offline=1&refuse_shutter=1&refuse_webcam=1&reset=1` |
 | `crates/service` | The app without a window: connection, actions, copying, live picture, and the interface on 127.0.0.1 behind a random token |
 | `ui` | Interface, TypeScript. `src/model.ts` has the rules, `src/main.ts` draws. Built into `ui/dist`, which the service embeds |
-| `ui/site` | The website: a page with a demo that reuses the app's scene, colours and font. `npm run site` builds it into `ui/dist-site` |
+| `ui/site` | The website: a page with a demo that uses the app's own drawing code and preset tables (`public/looks.bin`) on a drawn person (`desk.ts`). After changing a preset or filter, run `LOOKS=1 npx playwright test color -g website` in `ui`; a test fails until you do. `npm run site` builds it into `ui/dist-site` |
 | `src-tauri` | The desktop window. Opens the service's address and releases the camera on exit |
 
-- Needs `ffmpeg` on PATH for the live picture. It is **not bundled yet**.
+- Needs `ffmpeg` on PATH to turn recordings into `.mp4` (without it the `.ts` stays), and for the simulated camera and tests. It is **not bundled yet**.
 - The window asks for port 47612 so that the theme choice survives restarts, and uses any free port if it is taken.
-- `STUDIO_CAMERA` and `STUDIO_SAVE_DIR` point the desktop app at a simulated camera and a test folder.
-- By hand in a browser: `cargo run -p service -- --camera http://127.0.0.1:8080 --save DIR`, then open the printed address.
+- `STUDIO_CAMERA`, `STUDIO_SAVE_DIR`, `STUDIO_DATA_DIR`, `STUDIO_PORT` and `STUDIO_PREVIEW_PORT` point the desktop app at a simulated camera, test folders and other ports. With `STUDIO_CAMERA` it also runs under another name, so it can run beside the user's copy.
+- By hand in a browser: `cargo run -p service -- --camera http://127.0.0.1:8080 --save DIR`, then open the printed address. Add `--record` to start on the Recording tab.
 
 ## Tests
 
@@ -61,15 +189,17 @@ Run in this order; the interface must be built first.
 | `cd ui && npm run build` | Type check and build |
 | `cargo test` | Camera client, service, copying, live picture, against the simulated camera |
 | `cargo build --bins`, then `cd ui && npm run e2e` | The whole app in a browser, against the simulated camera, and the built website |
-| `ui/node_modules/.bin/tauri build --bundles nsis`, then `cd ui && npm run desktop` | The real desktop window, Windows only. Close the app first |
-| `cargo test -p camera --test real -- --ignored --test-threads=1` | **Real camera, only on request.** Restores settings; leaves one short video on the card |
+| `ui/node_modules/.bin/tauri build --bundles nsis`, then `cd ui && npm run desktop` | The real desktop window and tray, Windows only. If a copy runs from `target/release`, rename its file before building |
+| `cargo test -p camera --test real -- --ignored --test-threads=1` | **Real camera, only on request.** Restores settings; `records_and_stops` leaves one short video on the card |
 
-Not automated, check by hand: the installer itself, "Show in folder", and anything on a Mac.
+Not automated, check by hand: start with Windows (switch it on, sign in again, only the tray icon appears), hotkeys inside a full-screen game, clicking the tray icon and its menu, the installer itself, "Show in folder", and anything on a Mac.
 
 ## Going public
 
-1. Choose the public name (see Releasing), rename the repository, and update the links in `README.md` and `ui/site/index.html`.
-2. Update "What works today" in `ui/site/index.html` and the table in `README.md` to match "What has been checked".
+The headline is "Unlock your GoPro as a webcam", after the user's own suggestion.
+
+1. The website and README are rewritten around the webcam (2026-12-29). They say "Simulated camera only" for everything not yet seen on a real one. After the user has tried it, update both tables and retake `docs/demo-*.png` if the page changed.
+2. Before that, the user still has to confirm the MIT licence. Keep the comparison with GoPro Webcam (`#compare` and `README.md`; facts from GoPro's support page, read 2026-12-29) and "What works today" in `ui/site/index.html` and the table in `README.md` matched to "What has been checked".
 3. Make the repository public. Everything here, this file and the full history included, becomes readable by anyone.
 4. In Settings, Pages, set the source to GitHub Actions, then run the "Website" workflow. It skips itself while the repository is private.
 
@@ -80,11 +210,11 @@ Never commit the camera's serial number, MAC address or real address, or anyone'
 - **Windows:** the installer builds. It is unsigned, so Windows will warn; a code signing certificate fixes that.
 - **Mac:** the code avoids Windows-only parts and `Info.plist` has the local network permission, but **it has never been built or run on a Mac**. It needs a Mac, or `.github/workflows/build.yml` on GitHub (never run). Giving it to others needs a paid Apple Developer account for signing and notarization.
 - Bundle an LGPL FFmpeg build for each system.
-- **Pick another name.** GoPro is a trademark and GoPro had its own product called GoPro Studio. The name is in `src-tauri/tauri.conf.json`, `ui/index.html`, `ui/site/index.html` and `README.md`; the default save folder is set in `crates/service`.
+- The name is in `src-tauri/tauri.conf.json`, `ui/index.html`, `ui/site/index.html` and `README.md`; the default save folder is set in `crates/service`.
 
 ## Design
 
-- Current design: `design/prototype.html` (second version). View it with `python -m http.server 4173 --bind 127.0.0.1 --directory design`. The black strip at the bottom switches demo states and is not part of the app.
+- Webcam design: `design/webcam.html` (see the plan above). Recording tab: `design/prototype.html` (second version). View it with `python -m http.server 4173 --bind 127.0.0.1 --directory design`. The black strip at the bottom switches demo states and is not part of the app.
 - The user rejected the first version (`design/prototype-v1.html`) as looking "so 2020" and asked for a modern UI with dark and light themes. Do not go back to its flat grey panels.
 - Themes: follow Windows by default, with a System/Light/Dark button. All colours are CSS variables at the top of the file.
 - Layout: the live picture dominates, with a soft glow taken from it behind the window. One floating dock holds mode, shape, resolution, frame rate, lens and the shutter. A side panel holds presets and other settings, and can be hidden.
@@ -115,7 +245,7 @@ Camera: **HERO12 Black**, firmware H23.01.02.40.00, confirmed over USB.
 
 ## Proposed product
 
-**1. Studio mode (built)**
+**1. Recording to the memory card (built)**
 - Choose any recording setting the camera offers: resolution, frame rate, lens, Hypersmooth, bit rate, bit depth, profiles, time lapse, night modes, photo, presets, HindSight.
 - Start and stop recording from the PC, with battery and storage status.
 - Copy the original file to the PC after recording.
@@ -132,8 +262,8 @@ Camera: **HERO12 Black**, firmware H23.01.02.40.00, confirmed over USB.
 
 ## Stack
 
-- Rust + Tauri desktop app, with FFmpeg decoding the video.
-- Virtual camera: feed the installed OBS Virtual Camera at first. OBS cannot use it at the same time. How to feed it from Rust has not been worked out.
+- Rust + Tauri desktop app. Windows' own decoder and WebCodecs decode the video.
+- Virtual camera: our own, `crates/vcam` (Windows 11 only). OBS Virtual Camera is not used.
 - Write everything from scratch. Do not copy, patch or redistribute GoPro's binaries.
 - Include a simulated camera (a fake HTTP server plus a test video stream) so work can continue without the hardware. Done.
 
@@ -249,11 +379,11 @@ Update: the HERO12 option values are now in `fixtures/hero12/settings.json`, cop
 
 ## Next steps
 
-1. Solve the open problem above with the user, then run the real camera tests and tick off the table.
-2. Check on the camera: live picture while recording in 4K and 5.3K, copying a large file, highlights.
-3. Bundle FFmpeg. Choose a public name.
+1. The user installs the newest installer and tries it on the real camera, in the window and in OBS: presets, colors, zoom, rotate, mirror, freeze, hotkeys, start with Windows. Then check in OBS: close and reopen the app, unplug, two apps at once, Zoom, uninstall removes the camera.
+   Then measure CPU, GPU and memory of all processes against GoPro Webcam (installed on this PC) with the same camera and OBS. Count `svchost` (FrameServer) and the WebView2 helpers too. Run the real-camera tests with the user's OK.
+2. With the user's OK, run the real-camera tests, and record a short clip to this computer.
+3. Solve the open problem above with the user, then check memory card recording.
 4. Go public when the user says so (see "Going public").
-5. Build Webcam mode, then Files.
 
 ## Open questions, to be answered on the real camera
 

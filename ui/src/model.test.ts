@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { plain } from './look';
 import * as m from './model';
+import { flat, WHOLE } from './view';
 
 const C = (o: Record<string, string>) => Object.entries(o).map(([id, name]) => ({ id: +id, name }));
 const snap = (over: Partial<m.Snapshot> = {}): m.Snapshot => ({
-  connected: true, model: 'HERO12 Black', firmware: '', battery: null, hot: false, busy: false, recording: false, recordSeconds: 0, card: 'ok', secondsLeft: 47377, photosLeft: 15034,
+  output: '', outputError: null, look: plain(), view: flat(), place: WHOLE, frozen: false, desktop: false, hotkeys: false, autostart: false, desktopNote: '', ownPresets: [], filters: [], gpu: true, gpuName: '',
+  mode: 'record', webcam: { lens: 4, res: 12 }, videoError: null, connected: true, model: 'HERO12 Black', firmware: '', battery: null, hot: false, busy: false, recording: false, recordSeconds: 0, card: 'ok', secondsLeft: 47377, photosLeft: 15034,
   group: 'video', preset: 7, clockWrong: null, copy: null, autoCopy: true, saveDir: '', previewLive: false,
   presets: [{ id: 7, group: 'video', name: 'Custom 1', captions: [[184, 2], [108, 1], [2, 1], [3, 9], [121, 0]] }],
   settings: { 2: 1, 3: 9, 108: 1, 121: 0, 134: 3, 135: 1, 184: 2 },
@@ -20,6 +23,18 @@ describe('names', () => {
     expect(m.pretty(121, 'Linear + Horizon Lock')).toBe('Linear, locked');
   });
   it('summarises a preset without repeating the shape', () => expect(m.summary(snap(), snap().presets[0])).toBe('Log, 4K, 25 fps, Wide'));
+});
+describe('webcam', () => {
+  it('shows what the webcam is set to', () => {
+    expect(m.camTiles.map(i => m.camLabel(snap(), i))).toEqual(['Linear', '1080p', '50 Hz']);
+    expect(m.camLabel(snap({ settings: {} }), m.ID.hz)).toBe('Unknown');
+  });
+  it('sends only the thing that changed', () => {
+    expect(m.camChange(m.ID.camLens, 2)).toEqual({ lens: 2 });
+    expect(m.camChange(m.ID.camRes, 7)).toEqual({ res: 7 });
+    expect(m.camChange(m.ID.hz, 2)).toEqual({ hz: 2 });
+  });
+  it('explains the frame rate that comes with each frequency', () => expect(m.camOptions(m.ID.hz).map(o => o.note)).toEqual(['25 fps', '30 fps']));
 });
 describe('layout', () => {
   it('puts the video headline settings in the dock and the rest in the panel', () => {
@@ -50,4 +65,11 @@ describe('status text', () => {
   it('shows the camera date', () => { expect(m.day('2016-01-01T00:04')).toBe('1 January 2016'); expect(m.day('nope')).toBe('nope'); });
   it('cycles themes', () => expect(m.nextTheme(m.nextTheme(m.nextTheme('system')))).toBe('system'));
   it('escapes names from the camera', () => expect(m.esc('<img src=x onerror="a">')).not.toMatch(/[<>"]/));
+});
+
+it('says whether other apps can use the camera', () => {
+  expect(m.output(snap({ output: 'ready' }))).toBe('Ready for Zoom and OBS');
+  expect(m.output(snap({ output: 'used' }))).toBe('In use by another app');
+  expect(m.output(snap({ output: 'missing' }))).toContain('Install the app');
+  expect(m.output(snap({ output: 'missing', outputError: 'Blocked' }))).toBe('Not in Zoom or OBS');
 });

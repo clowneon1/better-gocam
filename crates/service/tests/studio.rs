@@ -1,4 +1,4 @@
-use service::{start, Config, Running, Snapshot};
+use service::{start, Config, Mode, Running, Snapshot};
 use sim::Sim;
 use std::{path::Path, time::Duration};
 
@@ -7,7 +7,7 @@ impl App {
     async fn new() -> Self { Self::with(Sim::start().await).await }
     async fn with(sim: Sim) -> Self {
         let dir = tempfile::tempdir().unwrap();
-        let c = Config { camera: Some(sim.url()), save_dir: dir.path().into(), preview: false, poll: Duration::from_millis(40), ..Default::default() };
+        let c = Config { mode: Mode::Record, camera: Some(sim.url()), save_dir: dir.path().into(), preview: false, poll: Duration::from_millis(40), ..Default::default() };
         let run = start(c, 0).await.unwrap();
         Self { sim, run, dir, http: reqwest::Client::new() }
     }
@@ -174,11 +174,11 @@ async fn shows_the_live_picture() {
     let sim = Sim::start().await;
     let dir = tempfile::tempdir().unwrap();
     let port = std::net::UdpSocket::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-    let c = Config { camera: Some(sim.url()), save_dir: dir.path().into(), preview_port: port, ..Default::default() };
+    let c = Config { mode: Mode::Record, camera: Some(sim.url()), save_dir: dir.path().into(), preview_port: port, ..Default::default() };
     let run = start(c, 0).await.unwrap();
     let mut f = run.engine.frames.subscribe();
-    let pic = tokio::time::timeout(Duration::from_secs(20), f.wait_for(|x| x.is_some())).await.expect("no picture arrived").unwrap().clone().unwrap();
-    assert!(pic.starts_with(&[0xFF, 0xD8]) && pic.ends_with(&[0xFF, 0xD9]));
+    let pic = tokio::time::timeout(Duration::from_secs(20), f.recv()).await.expect("no picture arrived").unwrap();
+    assert!(pic.key && pic.data.starts_with(&[0, 0, 0, 1]));
 }
 
 #[tokio::test]

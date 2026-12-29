@@ -1,6 +1,6 @@
 /** Draws a sample scene through each lens, so the lens picker can show what each one does. */
 export const VIEW: Record<string, [fov: number, fish: number, roll: number, stretch: number]> = {
-  Wide: [118, 1, .05, 1], SuperView: [128, 1, .05, 1.1], HyperView: [142, 1, .05, 1.22], Linear: [92, 0, .05, 1],
+  Wide: [118, 1, .05, 1], SuperView: [128, 1, .05, 1.1], HyperView: [142, 1, .05, 1.22], Linear: [92, 0, .05, 1], Narrow: [66, 0, .05, 1],
   'Linear, leveled': [88, 0, 0, 1], 'Linear, locked': [76, 0, 0, 1], 'Max SuperView': [150, 1, .05, 1.1], 'Max HyperView': [160, 1, .05, 1.22],
 };
 export const hasPicture = (lens: string) => lens in VIEW;

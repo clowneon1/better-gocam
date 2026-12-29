@@ -59,7 +59,7 @@ async fn one(c: &Client, f: &FileRef, dir: &Path, tell: impl Fn(f64)) -> Result<
 }
 
 /// "GX010001.MP4", or "GX010001 (2).MP4" if that name is taken.
-fn free_name(dir: &Path, name: &str) -> PathBuf {
+pub fn free_name(dir: &Path, name: &str) -> PathBuf {
     let first = dir.join(name);
     if !first.exists() { return first; }
     let (stem, ext) = name.rsplit_once('.').unwrap_or((name, ""));

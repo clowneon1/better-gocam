@@ -1,11 +1,11 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>GoPro Studio</title></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Better GoCam</title></head>
 <body>
 <div class="shell" id="shell">
   <canvas id="ambient" width="64" height="36" aria-hidden="true"></canvas>
   <header class="top" id="top"></header>
-  <main class="stage" id="stage"><div id="pic"><canvas id="view" role="img" aria-label="Live picture from the camera"></canvas><p id="nopic"></p></div><div id="toast" aria-live="polite"></div></main>
+  <main class="stage" id="stage"><div id="pic"><canvas id="view" role="img" aria-label="Live picture from the camera"></canvas><button id="cmp" hidden>Hold to see original</button><button id="frz" data-do="freeze" hidden>Freeze</button><p id="nopic"></p></div><div id="toast" aria-live="polite"></div></main>
   <div class="dockwrap" id="dock"></div>
   <aside class="panel" id="panel" aria-label="Settings"></aside>
   <div class="page" id="page" hidden></div>

@@ -33,6 +33,8 @@ pub struct Faults {
     pub ignore_shutter: bool,
     /// Refuses photo and video with error 500 while every status says ready.
     pub refuse_shutter: bool,
+    /// Refuses to start the webcam.
+    pub refuse_webcam: bool,
 }
 
 pub struct Inner {
@@ -48,6 +50,8 @@ pub struct Inner {
     busy_until: Instant,
     rec_since: Option<Instant>,
     next: u32,
+    /// The running webcam: size and lens.
+    pub webcam: Option<(i64, i64)>,
     preview: Option<tokio::process::Child>,
 }
 impl Inner {
@@ -55,11 +59,13 @@ impl Inner {
         Self {
             state: parse(real!("state.json")), presets: parse(real!("presets.json")), media: parse(real!("media.json")),
             last: parse(real!("last.json")), clock: parse(real!("date.json")), faults: Faults::default(), calls: vec![], usb: false,
-            highlights: 0, busy_until: Instant::now(), rec_since: None, next: 1984, preview: None,
+            highlights: 0, busy_until: Instant::now(), rec_since: None, next: 1984, webcam: None, preview: None,
         }
     }
     pub fn setting(&self, id: i64) -> i64 { self.state["settings"][id.to_string()].as_i64().unwrap_or(-1) }
-    fn put(&mut self, id: i64, v: i64) { self.state["settings"][id.to_string()] = json!(v); }
+    pub fn put(&mut self, id: i64, v: i64) { self.state["settings"][id.to_string()] = json!(v); }
+    /// Everything a pulled cable ends at once.
+    pub fn unplug(&mut self) { self.webcam = None; self.preview = None; self.usb = false; }
     pub fn recording(&self) -> bool { self.rec_since.is_some() }
     fn touch(&mut self) { self.busy_until = Instant::now() + Duration::from_millis(60); }
 
@@ -134,6 +140,10 @@ fn router(cam: Shared) -> Router {
         .route("/gopro/camera/control/wired_usb", get(|Ax(c): Ax<Shared>, Query(q): Q| async move { c.lock().unwrap().usb = q.get("p").is_some_and(|p| p == "1"); ok() }))
         .route("/gopro/camera/stream/start", get(preview))
         .route("/gopro/camera/stream/stop", get(|Ax(c): Ax<Shared>| async move { c.lock().unwrap().preview = None; ok() }))
+        .route("/gopro/webcam/start", get(webcam_start))
+        .route("/gopro/webcam/stop", get(webcam_stop))
+        .route("/gopro/webcam/exit", get(webcam_stop))
+        .route("/gopro/webcam/status", get(|Ax(c): Ax<Shared>| async move { Json(json!({"status": if c.lock().unwrap().webcam.is_some() { 2 } else { 1 }, "error": 0})) }))
         .route("/gopro/media/list", get(|Ax(c): Ax<Shared>| async move { Json(c.lock().unwrap().media.clone()) }))
         .route("/gopro/media/last_captured", get(|Ax(c): Ax<Shared>| async move { Json(c.lock().unwrap().last.clone()) }))
         .route("/gopro/media/hilight/moment", get(highlight))
@@ -161,9 +171,11 @@ async fn fault(Ax(c): Ax<Shared>, Query(q): Q) -> Response {
     if q.contains_key("reset") { *c = Inner::new(); }
     let on = |k: &str, v: &mut bool| if let Some(x) = q.get(k) { *v = x == "1" };
     on("offline", &mut c.faults.offline);
+    if c.faults.offline { c.unplug(); }
     on("hot", &mut c.faults.hot);
     on("no_card", &mut c.faults.no_card);
     on("refuse_shutter", &mut c.faults.refuse_shutter);
+    on("refuse_webcam", &mut c.faults.refuse_webcam);
     ok()
 }
 
@@ -191,7 +203,7 @@ async fn setting(Ax(c): Ax<Shared>, Query(q): Q) -> Response {
     if !all.iter().any(|(i, _)| *i == opt) {
         return reject(json!({"error": 4, "option_id": opt, "setting_id": id, "supported_options": list(None)}));
     }
-    if c.recording() { return StatusCode::INTERNAL_SERVER_ERROR.into_response(); }
+    if c.recording() || c.webcam.is_some() { return StatusCode::INTERNAL_SERVER_ERROR.into_response(); }
     if let Some(a) = c.allowed(id) {
         if !a.contains(&opt) { return reject(json!({"error": 3, "option_id": opt, "setting_id": id, "available_options": list(Some(&a))})); }
     }
@@ -203,7 +215,7 @@ async fn setting(Ax(c): Ax<Shared>, Query(q): Q) -> Response {
 
 async fn shutter(Ax(c): Ax<Shared>, Path(mode): Path<String>) -> Response {
     let mut c = c.lock().unwrap();
-    if c.faults.hot || c.faults.no_card || (c.faults.refuse_shutter && mode == "start") { return StatusCode::INTERNAL_SERVER_ERROR.into_response(); }
+    if c.faults.hot || c.faults.no_card || c.webcam.is_some() || (c.faults.refuse_shutter && mode == "start") { return StatusCode::INTERNAL_SERVER_ERROR.into_response(); }
     match mode.as_str() {
         "start" if c.faults.ignore_shutter => {}
         "start" if c.state["status"]["96"] == 1001 => c.finish(),
@@ -258,11 +270,35 @@ impl futures_core::Stream for Chan {
     fn poll_next(mut self: std::pin::Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<Option<Self::Item>> { self.0.poll_recv(cx) }
 }
 
-/// Sends a moving test picture as H.264 in MPEG-TS over UDP, like the real preview.
-async fn preview(Ax(c): Ax<Shared>, ConnectInfo(peer): ConnectInfo<SocketAddr>, Query(q): Q) -> Response {
+/// Follows the real camera: only 720p and 1080p, four lenses, and not while USB control is on.
+async fn webcam_start(Ax(c): Ax<Shared>, ConnectInfo(peer): ConnectInfo<SocketAddr>, Query(q): Q) -> Response {
+    let n = |k: &str| q.get(k).and_then(|v| v.parse::<i64>().ok()).unwrap_or(-1);
+    let (res, lens) = (n("res"), n("fov"));
+    let no = |e: i64| (StatusCode::BAD_REQUEST, Json(json!({"status": 1, "error": e}))).into_response();
+    {
+        let mut c = c.lock().unwrap();
+        if ![7, 12].contains(&res) || ![0, 2, 3, 4].contains(&lens) { return no(6); }
+        if c.usb || c.recording() || c.faults.refuse_webcam { return no(7); }
+        c.webcam = Some((res, lens));
+        c.put(43, lens);
+    }
+    // Small pictures keep the tests quick; 720p is still smaller than 1080p.
+    send_video(&c, peer, &q, if res == 7 { "640x360" } else { "960x540" })
+}
+async fn webcam_stop(Ax(c): Ax<Shared>) -> Response {
+    let mut c = c.lock().unwrap();
+    c.webcam = None;
+    c.preview = None;
+    ok()
+}
+
+async fn preview(Ax(c): Ax<Shared>, ConnectInfo(peer): ConnectInfo<SocketAddr>, Query(q): Q) -> Response { send_video(&c, peer, &q, "960x540") }
+
+/// Sends a moving test picture as H.264 in MPEG-TS over UDP, like the real camera: full range, BT.709.
+fn send_video(c: &Shared, peer: SocketAddr, q: &HashMap<String, String>, size: &str) -> Response {
     let port: u16 = q.get("port").and_then(|p| p.parse().ok()).unwrap_or(8554);
     let mut cmd = tokio::process::Command::new(std::env::var("FFMPEG").unwrap_or_else(|_| "ffmpeg".into()));
-    cmd.args(["-loglevel", "error", "-re", "-f", "lavfi", "-i", "testsrc2=size=960x540:rate=25", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-g", "12", "-pix_fmt", "yuv420p", "-f", "mpegts"])
+    cmd.args(["-loglevel", "error", "-re", "-f", "lavfi", "-i", &format!("testsrc2=size={size}:rate=25"), "-f", "lavfi", "-i", "sine=frequency=330:sample_rate=48000", "-vf", "scale=out_range=pc:out_color_matrix=bt709", "-color_range", "pc", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-c:a", "aac", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-g", "12", "-pix_fmt", "yuvj420p", "-f", "mpegts"])
         .arg("pipe:1").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).kill_on_drop(true);
     let Ok(mut child) = cmd.spawn() else { return StatusCode::INTERNAL_SERVER_ERROR.into_response() };
     // The packets go through this process, so FFmpeg stops with it even if it is killed.

@@ -3,12 +3,28 @@
 
 mod copy;
 mod engine;
+#[cfg(windows)]
+mod output;
 mod preview;
+mod saver;
+mod store;
+mod ts;
 mod web;
-pub use engine::{Config, Copy, Engine, Snapshot};
-pub use preview::JpegSplitter;
+pub use look::{Look, View, FILTERS};
+pub use engine::{Config, Copy, Engine, Mode, Output, Snapshot, Webcam};
+pub use ts::{Demux, Frame};
 
 use std::{net::SocketAddr, sync::Arc};
+
+/// Where the installed app keeps its settings and the filters the user added.
+pub fn data_dir() -> Option<std::path::PathBuf> { dirs::config_dir().map(|d| d.join("Better GoCam")) }
+
+/// Takes the camera for other apps out of Windows. The uninstaller asks for this.
+pub fn remove_camera() -> Result<(), String> {
+    #[cfg(windows)]
+    if vcam::installed() { return vcam::remove(); }
+    Ok(())
+}
 
 pub struct Running { pub addr: SocketAddr, pub token: String, pub engine: Arc<Engine> }
 impl Running {

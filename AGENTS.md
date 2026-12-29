@@ -1,4 +1,4 @@
-# GoPro Studio: project rules
+# Better GoCam: project rules
 
 These apply to every AI agent and every session. Read `HANDOVER.md` before starting work.
 

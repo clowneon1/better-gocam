@@ -1,0 +1,7 @@
+{
+  "build": { "beforeBuildCommand": { "cwd": "..", "script": "cargo build --release -p vcam && cd ui && npm run build" } },
+  "bundle": {
+    "resources": { "../target/release/vcam.dll": "vcam.dll" },
+    "windows": { "nsis": { "installMode": "perMachine", "installerHooks": "camera.nsh" } }
+  }
+}

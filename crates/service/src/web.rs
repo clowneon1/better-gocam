@@ -1,6 +1,6 @@
 use crate::Engine;
 use axum::{
-    extract::{ws::{Message, WebSocket, WebSocketUpgrade}, Query, Request, State},
+    extract::{DefaultBodyLimit, ws::{Message, WebSocket, WebSocketUpgrade}, Query, Request, State},
     http::{header, StatusCode, Uri},
     middleware::Next,
     response::{sse::{Event, KeepAlive, Sse}, IntoResponse, Response},
@@ -26,6 +26,18 @@ pub fn router(engine: Arc<Engine>, token: String, port: u16) -> Router {
         .route("/events", get(events))
         .route("/preview", get(|State(e): E, ws: WebSocketUpgrade| async move { ws.on_upgrade(move |s| preview(e, s)) }))
         .route("/allowed", get(allowed))
+        .route("/mode", post(|State(e): E, Json(b): Json<Tab>| async move { done(e.set_mode(b.mode).await) }))
+        .route("/webcam", post(|State(e): E, Json(b): Json<Cam>| async move { done(e.set_webcam(b.lens, b.res, b.hz).await) }))
+        .route("/look", get(|State(e): E| async move { table(e.grade().map(|g| g.table.half_floats())) }).post(set_look))
+        .route("/view", post(|State(e): E, Json(v): Json<crate::View>| async move { Json(e.set_view(v)) }))
+        .route("/freeze", post(|State(e): E, Json(b): Json<On>| async move { e.freeze(b.on); done(Ok(())) }))
+        .route("/hotkeys", post(|State(e): E, Json(b): Json<On>| async move { e.set_hotkeys(b.on); done(Ok(())) }))
+        .route("/autostart", post(|State(e): E, Json(b): Json<On>| async move { e.set_autostart(b.on); done(Ok(())) }))
+        .route("/look/use", post(|State(e): E, Json(b): Json<Named>| async move { done(e.use_preset(&b.name).await) }))
+        .route("/look/save", post(|State(e): E, Json(b): Json<Named>| async move { done(e.save_preset(&b.name)) }))
+        .route("/look/delete", post(|State(e): E, Json(b): Json<Named>| async move { e.delete_preset(&b.name); done(Ok(())) }))
+        .route("/look/try", post(try_look))
+        .route("/look/filter", post(|State(e): E, Json(b): Json<Cube>| async move { done(e.add_filter(&b.name, &b.text)) }).layer(DefaultBodyLimit::max(80 << 20)))
         .route("/setting", post(setting))
         .route("/preset", post(|State(e): E, Json(b): Json<Id>| async move { done(e.load_preset(b.id).await) }))
         .route("/record", post(|State(e): E| async move { done(e.record().await) }))
@@ -33,6 +45,7 @@ pub fn router(engine: Arc<Engine>, token: String, port: u16) -> Router {
         .route("/highlight", post(|State(e): E| async move { done(e.highlight().await) }))
         .route("/clock", post(|State(e): E| async move { done(e.fix_clock().await) }))
         .route("/auto-copy", post(|State(e): E, Json(b): Json<On>| async move { e.set_auto_copy(b.on); done(Ok(())) }))
+        .route("/gpu", post(|State(e): E, Json(b): Json<On>| async move { e.set_gpu(b.on); done(Ok(())) }))
         .route("/copy/dismiss", post(|State(e): E| async move { e.dismiss_copy(); done(Ok(())) }))
         .route("/copy/retry", post(|State(e): E| async move { tokio::spawn(async move { e.copy_last().await }); done(Ok(())) }))
         .route("/folder", post(|State(e): E| async move { done(open_folder(&e.config.save_dir)) }))
@@ -41,6 +54,10 @@ pub fn router(engine: Arc<Engine>, token: String, port: u16) -> Router {
     Router::new().nest("/api", api).fallback(files).layer(axum::middleware::from_fn_with_state(lock, local_only))
 }
 
+#[derive(Deserialize)] struct Tab { mode: crate::Mode }
+#[derive(Deserialize)] struct Cam { lens: Option<i64>, res: Option<i64>, hz: Option<i64> }
+#[derive(Deserialize)] struct Cube { name: String, text: String }
+#[derive(Deserialize)] struct Named { name: String }
 #[derive(Deserialize)] struct Id { id: i64 }
 #[derive(Deserialize)] struct On { on: bool }
 #[derive(Deserialize)] struct Set { setting: i64, option: i64 }
@@ -64,6 +81,16 @@ async fn need_token(State(l): State<Lock>, r: Request, next: Next) -> Response {
     if head || query { next.run(r).await } else { StatusCode::UNAUTHORIZED.into_response() }
 }
 
+/// A color table as the window's graphics code takes it. Nothing means: colors stay as they are.
+fn table(t: Option<Vec<u8>>) -> Response {
+    match t { Some(b) => ([(header::CONTENT_TYPE, "application/octet-stream")], b).into_response(), None => StatusCode::NO_CONTENT.into_response() }
+}
+async fn set_look(State(e): E, Json(l): Json<crate::Look>) -> Response {
+    match e.set_look(l) { Ok(()) => table(e.grade().map(|g| g.table.half_floats())), Err(x) => fail(x) }
+}
+async fn try_look(State(e): E, Json(l): Json<crate::Look>) -> Response {
+    match e.try_look(l) { Ok(t) => table(Some(t.half_floats())), Err(x) => fail(x) }
+}
 async fn setting(State(e): E, Json(b): Json<Set>) -> Response { done(e.set(b.setting, b.option).await) }
 async fn allowed(State(e): E, Query(q): Query<Which>) -> Response {
     match e.allowed(q.setting).await { Ok(v) => Json(v).into_response(), Err(x) => fail(x) }
@@ -80,13 +107,24 @@ async fn events(State(e): E) -> Sse<impl futures_util::Stream<Item = Result<Even
     Sse::new(s).keep_alive(KeepAlive::new().interval(Duration::from_secs(10)))
 }
 
-/// Sends the newest picture. A slow window skips pictures instead of falling behind.
+/// Sends the compressed pictures: one byte that says if it is a key picture, the time, then the picture.
+/// A window that falls behind continues at the next key picture.
 async fn preview(e: Arc<Engine>, mut ws: WebSocket) {
-    let mut rx = e.frames.subscribe();
-    rx.mark_changed();
-    while rx.changed().await.is_ok() {
-        let f = rx.borrow_and_update().clone();
-        if let Some(f) = f { if ws.send(Message::Binary(f)).await.is_err() { return; } }
+    use tokio::sync::broadcast::error::RecvError;
+    let (mut rx, mut fresh) = (e.frames.subscribe(), false);
+    loop {
+        // Notice a closed window at once, so the camera can stop sending.
+        let f = tokio::select! {
+            r = rx.recv() => match r { Ok(f) => f, Err(RecvError::Lagged(_)) => { fresh = false; continue } Err(RecvError::Closed) => return },
+            m = ws.recv() => match m { Some(Ok(_)) => continue, _ => return },
+        };
+        fresh |= f.key;
+        if !fresh { continue; }
+        let mut b = Vec::with_capacity(9 + f.data.len());
+        b.push(f.key as u8);
+        b.extend((f.micros as f64).to_le_bytes());
+        b.extend(&f.data);
+        if ws.send(Message::Binary(b.into())).await.is_err() { return; }
     }
 }
 

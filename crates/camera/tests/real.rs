@@ -30,6 +30,24 @@ async fn changes_and_restores_resolution() {
 
 #[tokio::test]
 #[ignore = "needs the real camera"]
+async fn runs_the_webcam_and_restores_its_lens() {
+    let c = connect().await;
+    let before = c.state().await.unwrap();
+    let old = before.setting(id::WEBCAM_LENS).unwrap();
+    c.usb_control(false).await.unwrap();
+    for lens in [0, 2, 3, 4, old] {
+        c.webcam_start(12, lens, 8554).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        assert!(c.webcam_running().await.unwrap(), "lens {lens}");
+        assert!(c.state().await.is_ok(), "status can be read while the webcam runs");
+        c.webcam_stop().await.unwrap();
+    }
+    c.webcam_exit().await.unwrap();
+    assert_eq!(c.wait_ready(SEC).await.unwrap().settings, before.settings);
+}
+
+#[tokio::test]
+#[ignore = "needs the real camera"]
 async fn records_and_stops() {
     let c = connect().await;
     let before = c.last_captured().await.unwrap();

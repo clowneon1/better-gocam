@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { preview, type PreviewServer } from 'vite';
 
 // The built website, served under a sub-path-safe address like GitHub Pages does.
@@ -19,31 +19,47 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(() => expect(errors).toEqual([]));
 
-test('the demo changes lens and really redraws the scene', async ({ page }) => {
+const pixels = (page: Page) => page.locator('#scene').evaluate(async (c: HTMLCanvasElement) => {
+  const o = new OffscreenCanvas(64, 36).getContext('2d')!;
+  // The picture can only be read while it is being drawn, so ask for a new one.
+  const z = document.querySelector<HTMLInputElement>('#zoom')!;
+  return new Promise<number[]>(ok => { z.dispatchEvent(new Event('input')); requestAnimationFrame(() => { o.drawImage(c, 0, 0, 64, 36); ok([...o.getImageData(0, 0, 64, 36).data]); }); });
+});
+const colorful = (d: number[]) => { let s = 0; for (let i = 0; i < d.length; i += 4) s += Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]); return s / (d.length / 4); };
+test('the demo shows the presets on the picture', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const pixels = () => page.locator('#scene').evaluate((c: HTMLCanvasElement) => c.toDataURL());
-  await page.waitForTimeout(300);
-  const wide = await pixels();
-  await page.getByRole('button', { name: /^Lens/ }).click();
-  await page.getByRole('button', { name: 'HyperView' }).click();
-  await expect(page.getByRole('button', { name: /^Lens/ })).toContainText('HyperView');
-  expect(await pixels()).not.toBe(wide);
+  await expect(page.locator('#looks button')).toHaveCount(12);
+  await expect(page.getByRole('button', { name: 'Cinematic' })).toHaveAttribute('aria-pressed', 'true');
+  expect(colorful(await pixels(page))).toBeGreaterThan(10);
+  await page.getByRole('button', { name: 'Grayscale' }).click();
+  await expect.poll(async () => colorful(await pixels(page))).toBeLessThan(2);
+  await page.getByRole('button', { name: 'Hold to see original' }).hover();
+  await page.mouse.down();
+  await expect.poll(async () => colorful(await pixels(page))).toBeGreaterThan(10);
+  await page.mouse.up();
+  await expect.poll(async () => colorful(await pixels(page))).toBeLessThan(2);
 });
-test('the demo follows the camera limits', async ({ page }) => {
-  await page.getByRole('button', { name: /^Frame rate/ }).click();
-  await expect(page.getByRole('button', { name: /240 fps/ })).toBeDisabled();
-  await page.getByRole('button', { name: /120 fps/ }).click();
-  await page.getByRole('button', { name: /^Resolution/ }).click();
-  await page.getByRole('button', { name: '5.3K' }).click();
-  await expect(page.getByRole('button', { name: /^Frame rate/ })).toContainText('60 fps');
+test('the demo zooms and mirrors, by keyboard too', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.getByRole('button', { name: 'Cinematic' })).toHaveAttribute('aria-pressed', 'true');
+  const before = await pixels(page);
+  await page.getByRole('slider', { name: 'Zoom' }).focus();
+  await page.keyboard.press('End');
+  await expect(page.locator('#zoomed')).toHaveText('4.0×');
+  expect(await pixels(page)).not.toEqual(before);
+  await page.keyboard.press('Home');
+  await page.getByRole('button', { name: 'Mirror' }).press('Enter');
+  await expect(page.getByRole('button', { name: 'Mirror' })).toHaveAttribute('aria-pressed', 'true');
+  // The window is on the left of the picture, so the mirrored one has it on the right.
+  const now = await pixels(page), at = (d: number[], x: number) => d[(8 * 64 + x) * 4 + 2];
+  expect(Math.abs(at(now, 63 - 8) - at(before, 8))).toBeLessThan(25);
 });
-test('the demo records and stops, by keyboard too', async ({ page }) => {
-  await page.getByRole('button', { name: 'Record' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('timer')).toHaveText('0:01');
-  await expect(page.getByRole('button', { name: 'Stop recording' })).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('status')).toContainText('original file');
+test('the comparison is fair: it names its source, its limits and what GoPro does better', async ({ page }) => {
+  const c = page.locator('#compare');
+  await expect(c.getByRole('listitem')).toHaveCount(14);
+  await expect(c.getByRole('link', { name: "GoPro's support page" })).toHaveAttribute('href', /^https:\/\/community\.gopro\.com\//);
+  await expect(c).toContainText('Both stop at 1080p');
+  await expect(c.locator('.ahead')).toContainText('Zoom');
 });
 test('theme choice is remembered', async ({ page }) => {
   const b = page.getByRole('button', { name: /^Theme/ });
@@ -55,7 +71,7 @@ test('theme choice is remembered', async ({ page }) => {
 test('fits a phone and links to real sections', async ({ page }) => {
   for (const width of [360, 768, 1360]) {
     await page.setViewportSize({ width, height: 800 });
-    expect(await page.evaluate(() => [...document.querySelectorAll('main *')].filter(e => !e.closest('.finder,pre') && e.getBoundingClientRect().right > innerWidth + 1).length), `${width}px`).toBe(0);
+    expect(await page.evaluate(() => [...document.querySelectorAll('main *')].filter(e => !e.closest('#looks,#ambient,pre') && e.getBoundingClientRect().right > innerWidth + 1).length), `${width}px`).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `no sideways scrolling at ${width}px`).toBe(0);
   }
   expect(await page.evaluate(() => [...document.querySelectorAll('a[href^="#"]')].every(a => document.querySelector(a.getAttribute('href')!)))).toBe(true);

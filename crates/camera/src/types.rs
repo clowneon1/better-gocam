@@ -10,6 +10,8 @@ pub mod id {
     pub const LENS: i64 = 121;
     pub const ANTI_FLICKER: i64 = 134;
     pub const MAX_LENS: i64 = 190;
+    /// Follows the webcam start command; it cannot be set directly.
+    pub const WEBCAM_LENS: i64 = 43;
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -43,6 +45,8 @@ pub struct Choice {
     #[serde(alias = "display_name")]
     pub name: String,
 }
+#[derive(Deserialize, Default)]
+pub(crate) struct WebcamReply { #[serde(default)] pub status: i64, #[serde(default)] pub error: i64 }
 #[derive(Deserialize)]
 pub(crate) struct Rejection {
     pub error: i64,
