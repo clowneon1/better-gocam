@@ -4,16 +4,17 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { begin } from './app';
+import { github } from './github';
 
 /** Drives the real desktop window (release build) against the simulated camera. */
 test('desktop window records, remembers choices, stays in the tray and releases the camera on quit', async () => {
   test.skip(process.platform !== 'win32', 'The Mac window cannot be driven this way');
   test.setTimeout(60_000);
-  const dir = mkdtempSync(join(tmpdir(), 'studio-desktop-')), save = join(dir, 'files'), sim = begin('sim', ['0']), cam = await sim.url;
+  const dir = mkdtempSync(join(tmpdir(), 'studio-desktop-')), save = join(dir, 'files'), sim = begin('sim', ['0']), cam = await sim.url, hub = await github();
   const usb = async () => (await fetch(`${cam}/gopro/camera/state`).then(r => r.json())).status['116'];
   const exe = resolve(import.meta.dirname, '../../target/release/better-gocam.exe'), data = join(dir, 'data');
   // Its own ports and name (set by STUDIO_CAMERA), so it can run beside the user's copy.
-  const env = { ...process.env, STUDIO_CAMERA: cam, STUDIO_SAVE_DIR: save, STUDIO_DATA_DIR: data, STUDIO_PORT: '47712', STUDIO_PREVIEW_PORT: '8656', WEBVIEW2_USER_DATA_FOLDER: join(dir, 'web'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9433' };
+  const env = { ...process.env, STUDIO_CAMERA: cam, STUDIO_SAVE_DIR: save, STUDIO_DATA_DIR: data, STUDIO_UPDATES: hub.url, STUDIO_PORT: '47712', STUDIO_PREVIEW_PORT: '8656', WEBVIEW2_USER_DATA_FOLDER: join(dir, 'web'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9433' };
   const attach = async () => {
     let browser = null;
     for (let i = 0; !browser && i < 60; i++) browser = await chromium.connectOverCDP('http://127.0.0.1:9433').catch(() => new Promise<null>(r => setTimeout(() => r(null), 250)));
@@ -32,7 +33,7 @@ test('desktop window records, remembers choices, stays in the tray and releases 
     // Asks the window to close, as the user would. Never forces it.
     const close = () => spawn('taskkill', ['/PID', String(p.pid)]);
     const quit = async () => { await again('--quit'); expect(await Promise.race([exited, new Promise(r => setTimeout(() => r('still running'), 10_000))])).toBe(0); };
-    return { page, close, quit, p };
+    return { page, close, quit, p, exited };
   };
   let app = await launch();
   try {
@@ -81,7 +82,14 @@ test('desktop window records, remembers choices, stays in the tray and releases 
     await app.quit();
     expect(JSON.parse(readFileSync(join(data, 'settings.json'), 'utf8')).look.filter).toBe('grayscale');
     expect(await again('--quit'), 'nothing to quit is fine too').toBe(0);
+    // An update closes the app properly, so the installer finds nothing running. The test server's installer is never started.
+    app = await launch();
+    await app.page.getByRole('button', { name: 'Version 9.1.0 is here' }).click();
+    await app.page.getByRole('button', { name: 'Update now' }).click();
+    expect(await Promise.race([app.exited, new Promise(r => setTimeout(() => r('still running'), 15_000))])).toBe(0);
+    expect(await usb(), 'the camera is released').toBe(0);
   } finally {
+    hub.close();
     app.p.kill();
     sim.p.removeAllListeners('exit');
     sim.p.kill();

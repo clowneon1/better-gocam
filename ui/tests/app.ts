@@ -12,11 +12,13 @@ export function begin(name: string, args: string[]) {
   const url = new Promise<string>((ok, no) => { p.stdout.on('data', d => { const u = /http:\S+/.exec(String(d)); if (u) ok(u[0]); }); p.on('exit', c => no(new Error(`${name} exited: ${c}`))); });
   return { p, url };
 }
-export const test = base.extend<{ app: App; tab: 'webcam' | 'record' }>({
+export const test = base.extend<{ app: App; tab: 'webcam' | 'record'; updates: string }>({
   tab: ['webcam', { option: true }],
-  app: async ({ page, tab }, use, info) => {
+  /** Address of a stand-in for GitHub. Without one the app never looks for updates. */
+  updates: ['', { option: true }],
+  app: async ({ page, tab, updates }, use, info) => {
     const dir = mkdtempSync(join(tmpdir(), 'studio-')), sim = begin('sim', ['0']), cam = await sim.url;
-    const app = begin('service', [...(tab === 'record' ? ['--record'] : []), '--camera', cam, '--save', dir, '--data', `${dir}-data`, '--preview-port', String(18600 + info.parallelIndex), '--output', `Local\\GoCamUi-${process.pid}-${info.testId}`]);
+    const app = begin('service', [...(tab === 'record' ? ['--record'] : []), ...(updates ? ['--updates', updates] : []), '--camera', cam, '--save', dir, '--data', `${dir}-data`, '--preview-port', String(18600 + info.parallelIndex), '--output', `Local\\GoCamUi-${process.pid}-${info.testId}`]);
     const errors: string[] = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(await app.url);

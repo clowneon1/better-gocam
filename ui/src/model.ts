@@ -1,3 +1,4 @@
+import type { Update } from './about';
 /** Pure rules for turning camera data into words. No page access here, so all of it is unit tested. */
 import type { Look } from './look';
 import type { Place, View } from './view';
@@ -11,6 +12,7 @@ export interface Copy { name: string; percent: number; done: boolean; error: str
 /** A preset the user saved. */
 export interface Own { name: string; look: Look; lens: number; view: View | null }
 export interface Snapshot {
+  version: string; update: Update | null; updateError: string | null; updating: number | null; installing: boolean;
   view: View; place: Place; frozen: boolean; desktop: boolean; hotkeys: boolean; autostart: boolean; desktopNote: string;
   look: Look; ownPresets: Own[]; filters: string[]; gpu: boolean; gpuName: string;
   mode: Mode; webcam: { lens: number; res: number }; videoError: string | null; output: '' | 'missing' | 'ready' | 'used'; outputError: string | null;

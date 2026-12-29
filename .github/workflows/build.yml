@@ -14,7 +14,8 @@ jobs:
       - run: if [ "$RUNNER_OS" = macOS ]; then brew install ffmpeg; else choco install ffmpeg -y; fi
       - run: cd ui && npm ci && npx playwright install chromium-headless-shell
       - run: cd ui && npm test && npm run build
-      - run: cargo test
+      # One at a time: these computers have two slow cores and no graphics card, and some tests play 1080p video.
+      - run: cargo test -- --test-threads=1
       - run: cargo build --bins && cd ui && npm run e2e
       - run: ui/node_modules/.bin/tauri build
       - if: runner.os == 'Windows'

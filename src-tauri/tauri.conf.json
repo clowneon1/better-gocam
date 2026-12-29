@@ -1,7 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Better GoCam",
-  "version": "0.1.0",
   "identifier": "io.github.clowneon1.better-gocam",
   "build": { "frontendDist": "../ui/dist", "beforeBuildCommand": { "cwd": "../ui", "script": "npm run build" } },
   "app": { "windows": [], "security": { "csp": null } },

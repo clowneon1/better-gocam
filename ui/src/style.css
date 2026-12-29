@@ -84,10 +84,10 @@ svg{display:block;flex:none}
 .note{font-size:13px;color:var(--soft);padding:10px 4px 0;max-width:48ch}
 
 .panel{grid-column:2;grid-row:2/4;min-height:0;overflow:hidden}
-.scroll{width:316px;height:calc(100% - 16px);background:var(--surface);border-radius:26px;box-shadow:var(--lift),inset 0 0 0 1px var(--edge);overflow:hidden auto;padding:18px;transition:opacity .25s;scrollbar-width:thin;scrollbar-color:var(--press) transparent}
-.nopanel .scroll{opacity:0;visibility:hidden}
-.scroll h2{font-size:15px;font-weight:650;margin-bottom:10px}
-.scroll section+section{margin-top:26px}
+.panel .scroll{width:316px;height:calc(100% - 16px);background:var(--surface);border-radius:26px;box-shadow:var(--lift),inset 0 0 0 1px var(--edge);overflow:hidden auto;padding:18px;transition:opacity .25s;scrollbar-width:thin;scrollbar-color:var(--press) transparent}
+.nopanel .panel .scroll{opacity:0;visibility:hidden}
+.panel .scroll h2{font-size:15px;font-weight:650;margin-bottom:10px}
+.panel .scroll section+section{margin-top:26px}
 .warn{background:var(--blue-soft);border-radius:17px;padding:14px}
 .warn p{margin:2px 0 10px;font-size:13px}
 .warn button{background:var(--blue);color:var(--on-blue);border-radius:11px;padding:8px 14px;font-weight:600}
@@ -120,10 +120,10 @@ svg{display:block;flex:none}
 .offcard ol{padding-left:20px;margin:18px 0 26px}.offcard li{padding:5px 0 5px 4px}.offcard li::marker{font-weight:650;color:var(--blue)}
 
 
-@media (max-width:1180px){.shell{grid-template-columns:minmax(0,1fr) 292px}.scroll{width:276px}.tile{padding:9px 10px;min-width:0}.tile b{font-size:18px}.dock{gap:6px}}
+@media (max-width:1180px){.shell{grid-template-columns:minmax(0,1fr) 292px}.panel .scroll{width:276px}.tile{padding:9px 10px;min-width:0}.tile b{font-size:18px}.dock{gap:6px}}
 @media (max-width:860px){
   body{overflow:auto;height:auto}.shell,.shell.nopanel{display:flex;flex-direction:column}.top{grid-template-columns:1fr auto}.top>.seg{grid-column:1/-1;grid-row:2}.tools .left{display:none}
-  .stage{height:60vw;min-height:230px}.panel{padding:0 16px 16px}.scroll{width:100%;height:auto}.nopanel .panel{display:none}
+  .stage{height:60vw;min-height:230px}.panel{padding:0 16px 16px}.panel .scroll{width:100%;height:auto}.nopanel .panel{display:none}
   .dock{flex-wrap:wrap;justify-content:center}.tiles{flex-wrap:wrap;justify-content:center}.lenses{grid-template-columns:repeat(2,1fr)}.pop{left:16px!important;right:16px}.modes{flex-direction:row}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
@@ -179,3 +179,14 @@ input.tint::-webkit-slider-runnable-track{background:linear-gradient(90deg,#3fb5
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}.act[aria-pressed=true]{background:var(--blue-soft);box-shadow:inset 0 0 0 2px var(--blue)}
 .look small{display:block;padding:1px 7px 0;color:var(--soft);font-size:12px}
 .tip+.line.check{margin-top:16px}
+/* About, and the button that says there is a newer version */
+.icon.new{width:auto;padding:0 14px;background:var(--blue);color:var(--on-blue);box-shadow:none;font-weight:600}.icon.new:hover{background:var(--blue)}
+.about{margin:auto;width:min(480px,calc(100vw - 32px));max-height:calc(100vh - 48px);padding:0;border:0;border-radius:24px;background:var(--surface);color:var(--text);box-shadow:var(--lift)}
+.about[open]{display:flex}.about::backdrop{background:rgb(0 0 0/.45)}
+.about .scroll{position:relative;flex:1;overflow:auto;padding:28px}
+.about .shut{position:absolute;top:16px;right:16px;box-shadow:none;background:var(--raised)}.about .shut:hover{background:var(--press)}
+.about h1{font-size:26px;font-weight:650;letter-spacing:-.02em}.about .ver{color:var(--soft);margin-top:2px}.about h3{font-size:14px;font-weight:600;margin-top:14px}
+.about .update{background:var(--raised);border-radius:16px;padding:16px;margin:18px 0}.about .update b{font-weight:600}.about .update .tip{margin-top:4px}
+.about .update .bad{color:var(--red)}.about ul{margin:6px 0 0;padding-left:18px}.about li{margin-top:4px}.about .track{margin-top:12px}
+.about .acts{display:flex;gap:8px;margin-top:14px}.about .acts:empty{display:none}.about .acts .soft{background:var(--surface)}.about .acts .main{background:var(--blue);color:var(--on-blue)}.about .main:disabled{opacity:.5}
+.link{text-decoration:underline;text-underline-offset:3px;padding:0}.link:hover{text-decoration-thickness:2px}.links{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:14px}

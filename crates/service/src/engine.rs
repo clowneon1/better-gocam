@@ -48,11 +48,13 @@ pub struct Config {
     pub poll: Duration,
     /// Whether the desktop app is around it, which adds hotkeys and starting with the computer.
     pub desktop: bool,
+    /// Where to look for a newer version. None never looks.
+    pub updates: Option<crate::update::Updates>,
 }
 impl Default for Config {
     fn default() -> Self {
         let videos = dirs::video_dir().or_else(dirs::home_dir).unwrap_or_default();
-        Self { output: Output::Off, mode: Mode::Webcam, camera: None, save_dir: videos.join("GoPro"), data_dir: None, preview_port: 8556, preview: true, poll: Duration::from_millis(1000), desktop: false }
+        Self { output: Output::Off, mode: Mode::Webcam, camera: None, save_dir: videos.join("GoPro"), data_dir: None, preview_port: 8556, preview: true, poll: Duration::from_millis(1000), desktop: false, updates: None }
     }
 }
 
@@ -64,6 +66,14 @@ pub struct Copy { pub name: String, pub percent: u8, pub done: bool, pub error: 
 #[derive(Clone, Serialize, Default, PartialEq, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Snapshot {
+    /// This app's own version, and the newest one once GitHub was asked.
+    pub version: String,
+    pub update: Option<crate::update::Update>,
+    pub update_error: Option<String>,
+    /// How much of the update is here, in percent.
+    pub updating: Option<u8>,
+    /// The installer runs. The desktop app closes now.
+    pub installing: bool,
     pub mode: Mode,
     pub webcam: Webcam,
     pub look: Look,
@@ -147,6 +157,8 @@ pub struct Engine {
     grade: Mutex<Option<Arc<Grade>>>,
     /// The user's filter that was read last.
     own: Mutex<Option<(String, Arc<Table>)>>,
+    /// When GitHub last said what the newest version is.
+    pub(crate) asked: Slow<Option<std::time::Instant>>,
 }
 type Res<T> = Result<T, String>;
 fn say(e: CameraError) -> String { e.to_string() }
@@ -159,11 +171,11 @@ impl Engine {
     pub fn start(config: Config) -> Arc<Self> {
         let store = Store::new(config.data_dir.clone());
         let Saved { webcam, look, auto_copy, gpu, presets, view, hotkeys } = store.load();
-        let snap = Snapshot { mode: config.mode, webcam, auto_copy, view, place: view.place(), hotkeys, desktop: config.desktop, own_presets: presets, gpu, gpu_name: graphics_card(), filters: store.list(), save_dir: config.save_dir.display().to_string(), ..Default::default() };
+        let snap = Snapshot { version: crate::update::VERSION.into(), mode: config.mode, webcam, auto_copy, view, place: view.place(), hotkeys, desktop: config.desktop, own_presets: presets, gpu, gpu_name: graphics_card(), filters: store.list(), save_dir: config.save_dir.display().to_string(), ..Default::default() };
         let e = Arc::new(Self {
             config, snap: watch::Sender::new(snap), frames: broadcast::Sender::new(90), client: Mutex::new(None), state: Default::default(),
             command: Slow::new(()), saving: Mutex::new(None), video: Slow::new(None), copying: Slow::new(()), capture_pending: AtomicBool::new(false), stopping: AtomicBool::new(false), output: Mutex::new(None),
-            store, grade: Default::default(), own: Default::default(),
+            store, grade: Default::default(), own: Default::default(), asked: Default::default(),
         });
         // A filter file that was removed must not cost the user the rest of the look.
         if e.set_look(look.clone()).is_err() { let _ = e.set_look(Look { filter: "none".into(), ..look }); }
@@ -281,7 +293,7 @@ impl Engine {
                 }
                 *self.client.lock().unwrap() = None;
                 self.capture_pending.store(false, SeqCst);
-                self.edit(|s| *s = Snapshot { mode: s.mode, webcam: s.webcam, look: s.look.clone(), view: s.view, place: s.place, frozen: s.frozen, desktop: s.desktop, hotkeys: s.hotkeys, autostart: s.autostart, desktop_note: std::mem::take(&mut s.desktop_note), own_presets: std::mem::take(&mut s.own_presets), gpu: s.gpu, gpu_name: std::mem::take(&mut s.gpu_name), filters: std::mem::take(&mut s.filters), auto_copy: s.auto_copy, save_dir: s.save_dir.clone(), copy: s.copy.take(), output: std::mem::take(&mut s.output), output_error: s.output_error.take(), ..Default::default() });
+                self.edit(|s| *s = Snapshot { version: std::mem::take(&mut s.version), update: s.update.take(), update_error: s.update_error.take(), updating: s.updating, installing: s.installing, mode: s.mode, webcam: s.webcam, look: s.look.clone(), view: s.view, place: s.place, frozen: s.frozen, desktop: s.desktop, hotkeys: s.hotkeys, autostart: s.autostart, desktop_note: std::mem::take(&mut s.desktop_note), own_presets: std::mem::take(&mut s.own_presets), gpu: s.gpu, gpu_name: std::mem::take(&mut s.gpu_name), filters: std::mem::take(&mut s.filters), auto_copy: s.auto_copy, save_dir: s.save_dir.clone(), copy: s.copy.take(), output: std::mem::take(&mut s.output), output_error: s.output_error.take(), ..Default::default() });
             }
             tokio::time::sleep(self.config.poll).await;
         }

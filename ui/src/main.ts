@@ -1,5 +1,6 @@
 import '@fontsource-variable/hanken-grotesk';
 import './style.css';
+import { about } from './about';
 import { allowed, getTable, onPicture, onState, send, sendLook, sendView, tryLook } from './api';
 import * as color from './color';
 import { drawLens, hasPicture } from './lens';
@@ -24,6 +25,7 @@ const ICON = {
   light: svg('<circle cx="10" cy="10" r="3.4"/><path d="M10 2v1.6M10 16.4V18M2 10h1.6M16.4 10H18M4.3 4.3l1.2 1.2M14.5 14.5l1.2 1.2M15.7 4.3l-1.2 1.2M5.5 14.5l-1.2 1.2"/>'),
   dark: svg('<path d="M16.5 12A7 7 0 0 1 8 3.5a7 7 0 1 0 8.5 8.5Z"/>'),
   system: svg('<rect x="2.5" y="3.5" width="15" height="10.5" rx="2"/><path d="M7 17h6"/>'),
+  about: svg('<circle cx="10" cy="10" r="7.5"/><path d="M10 9.2v4.3M10 6.3v.1"/>'),
   panel: svg('<rect x="2.5" y="3.5" width="15" height="13" rx="3"/><path d="M12.5 3.5v13"/>'),
 };
 
@@ -53,7 +55,9 @@ function render() {
   $('#shell').toggleAttribute('data-pending', ui.pending);
   put('#top', `<div class="chip">${on ? `<b>${esc(s!.model)}</b><small>${m.power(s!)}</small>` : '<b>No camera</b>'}</div>${on ? `<div class="seg" role="group" aria-label="Tabs">${m.TABS.map(([t, n]) => `<button data-mode="${t}" aria-pressed="${web === (t === 'webcam')}" ${s!.recording ? 'disabled' : ''}>${n}</button>`).join('')}</div>` : '<span></span>'}
     <div class="tools">${on ? `<span class="left">${web ? m.output(s!) : cam ? '' : m.left(s!)}</span>` : ''}<button class="icon" data-do="theme" aria-label="Theme: ${ui.theme}. Change" title="Theme: ${ui.theme}">${ICON[ui.theme]}</button>
+    <button class="icon ${s?.update?.newer ? 'new' : ''}" data-do="about" aria-label="About${s?.update?.newer ? `. Version ${esc(s.update.version)} is here` : ''}" title="${s?.update?.newer ? `Version ${esc(s.update.version)} is here` : 'About'}">${s?.update?.newer ? 'Update' : ICON.about}</button>
     ${on ? `<button class="icon" data-do="panel" aria-pressed="${ui.panel}" aria-label="Show or hide settings" title="Show or hide settings">${ICON.panel}</button>` : ''}</div>`);
+  if (s && $<HTMLDialogElement>('#about').open) put('#about', about(s));
   if (off) { ui.open = null; ui.picture = false; put('#page', offline()); $('#page').className = 'page off'; put('#toast', ''); return; }
   put('#toast', toast(s!));
   if (put('#dock', cam && !s!.recording ? camDock(s!) : dock(s!)) && ui.open !== null) putPop();
@@ -225,7 +229,12 @@ async function pick(e: MouseEvent) {
   } catch (x) { failed(x as Error); }
 }
 
+/** Asks for the newest version. The answer comes with the app's state, and the app itself asks GitHub only now and then. */
+const check = () => void send('update/check').catch(() => {});
 const actions: Record<string, () => void> = {
+  about: () => { const d = $<HTMLDialogElement>('#about'); if (d.open) return d.close(); void open(null); d.showModal(); render(); check(); },
+  check,
+  update: () => void send('update/install').catch(() => {}), // what went wrong is in the state too
   theme: () => { ui.theme = m.nextTheme(ui.theme); localStorage.setItem('theme', ui.theme); render(); },
   panel: () => { ui.panel = !ui.panel; localStorage.setItem('panel', ui.panel ? 'on' : 'off'); render(); styles(); },
   auto: () => void grab(160, 90).then(p => setLook(L.auto(p, look)), failed),
@@ -251,6 +260,7 @@ const actions: Record<string, () => void> = {
 document.addEventListener('click', e => {
   const t = e.target as HTMLElement, b = t.closest('button');
   if (ui.picking && t.id === 'view') return void pick(e);
+  if (t.id === 'about') return $<HTMLDialogElement>('#about').close(); // beside the window
   if (!b) { if (ui.open !== null && !t.closest('.pop')) void open(null); return; }
   const d = b.dataset;
   if (d.part) { ui.part = d.part as L.Part; return void open(null); }
@@ -278,6 +288,7 @@ document.addEventListener('click', e => {
     if (id !== undefined && g !== s?.group) run('preset', { id });
     return;
   }
+  if (d.page) return void send('open', { name: d.page }).catch(failed);
   if (d.do) actions[d.do]?.();
 });
 document.addEventListener('change', e => {
@@ -355,3 +366,4 @@ const player = new Player(b => {
 });
 onPicture(player);
 render();
+check();

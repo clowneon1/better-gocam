@@ -66,7 +66,12 @@ Targets, not measured: installer under 10 MB, memory under 60 MB with the window
 
 ### Cloud builds
 
-First run: Mac passed every step including the installer. Windows failed in the browser tests: the website demo and live picture were too slow on that machine. The demo no longer animates, so it should be much lighter; not run in the cloud since.
+The first run failed on Windows in the browser tests; the one for commit 94384ac failed in two tests:
+
+- **Mac:** the freeze test compared pictures before the last one was shown. It now waits until the picture stands still.
+- **Windows:** two tests in `crates/service/tests/output.rs` ran out of time. That computer has two cores and no graphics card, and the tests ran four 1080p streams at once. They now run one at a time in the cloud and wait longer.
+
+Look at the newest run on GitHub for whether both are green.
 
 ## Status
 
@@ -113,7 +118,7 @@ Check afterwards with `cargo test -p camera --test real -- --ignored --test-thre
 | Set the clock | Not tried, needs the user's OK | Yes |
 | Unplugged, hot, no card, cut download | Not tried | Yes |
 
-All default tests passed on 2026-12-29 on Windows: 50 interface unit, 105 Rust, 41 browser (app and website), and the desktop window test (tray, remembered choices, real hotkey presses). The simulated picture is now full range BT.709 like the real one. The installer is about 3 MB. The real-camera tests have not been run with this version. `VirtualCamera::start` and `src-tauri/camera.nsh` have no automated run, because they need administrator rights: check them by hand by installing.
+All default tests passed on 2026-12-29 on Windows: 56 interface unit, 111 Rust, 47 browser (app and website), and the desktop window test (tray, remembered choices, real hotkey presses, closing for an update). The simulated picture is full range BT.709 like the real one. The installer is about 3.4 MB. The real-camera tests have not been run with this version. `VirtualCamera::start` and `src-tauri/camera.nsh` have no automated run, because they need administrator rights: check them by hand by installing.
 
 ### Colors
 
@@ -139,6 +144,28 @@ All default tests passed on 2026-12-29 on Windows: 50 interface unit, 105 Rust, 
 - Both are checkboxes under Settings, shown only by the desktop app (`Config.desktop`). Hotkeys are **off at first**, because they take keys from other apps: Ctrl+Alt+1 to 9 for the user's presets in order, Ctrl+Alt+F to freeze. Keys another app already uses are named under the checkbox.
 - `follow` in `src-tauri/src/main.rs` applies them. Tests (`STUDIO_CAMERA`) use Ctrl+Alt+Shift and never touch the computer's start.
 - Start with Windows runs the app with `--hidden`: only the tray icon. The state is read from Windows, not from `settings.json`. The uninstaller removes it.
+
+### About and updates
+
+Taken over from the user's agentpaw (`desktop-pet`), at their request, so that people who have the app get fixes.
+
+- The round "i" at the top right opens About. When there is a newer version it turns into a blue **Update** button. It also works without a camera.
+- `crates/service/src/update.rs` asks GitHub for the newest **published** release when the window opens, at most once an hour. Nothing is installed until the user clicks "Update now". A window left in the tray does not ask.
+- Only `better-gocam_<version>_x64-setup.exe` from this repository's release is accepted, and its size and SHA-256 must match what GitHub lists. The checked file is kept open so that nothing can replace it before Windows starts it with administrator rights.
+- Unlike agentpaw, the installer needs administrator rights, so Windows asks. "No" changes nothing and is said in About. Otherwise the app closes itself, releases the camera, and the installer opens the new version (`/P /R /UPDATE`).
+- Not while recording or copying. Copies that were not installed, and Macs, are told about a new version and sent to the release page.
+- The window can only open the fixed pages in `page()`, never another address.
+- Tests use a local server in place of GitHub (`ui/tests/github.ts`, `service --updates URL`, `STUDIO_UPDATES`). They do everything except start the installer. The real GitHub was asked and an installer downloaded from it on 2026-12-29 (`cargo test -p service --lib -- --ignored` repeats the check). **A real update from one published version to the next has never been tried.**
+- `camera.nsh` also asks a running copy to close before installing over it.
+
+### Make a release
+
+The updater only sees published releases, so nothing reaches users before step 4.
+
+1. Set the new version under `[workspace.package]` in `Cargo.toml`. It is the only place (`tauri.conf.json` has none on purpose). Run a build so that `Cargo.lock` follows, then commit and push.
+2. `git tag v0.2.0 && git push origin v0.2.0`. `.github/workflows/release.yml` tests, builds and makes a **draft** release. It has never run yet.
+3. In the draft, write one line per change (`- **Bold start.** Rest.`) above any heading. The app shows those lines as "What's new".
+4. Install the draft's file and try it, then publish the draft. `better-gocam-setup.exe` in it is the same file under a name for lasting links.
 
 ### Settings that are remembered
 
@@ -176,7 +203,7 @@ Closing the window removes it from memory; the app stays in the tray and other a
 
 - Needs `ffmpeg` on PATH to turn recordings into `.mp4` (without it the `.ts` stays), and for the simulated camera and tests. It is **not bundled yet**.
 - The window asks for port 47612 so that the theme choice survives restarts, and uses any free port if it is taken.
-- `STUDIO_CAMERA`, `STUDIO_SAVE_DIR`, `STUDIO_DATA_DIR`, `STUDIO_PORT` and `STUDIO_PREVIEW_PORT` point the desktop app at a simulated camera, test folders and other ports. With `STUDIO_CAMERA` it also runs under another name, so it can run beside the user's copy.
+- `STUDIO_CAMERA`, `STUDIO_SAVE_DIR`, `STUDIO_DATA_DIR`, `STUDIO_PORT` and `STUDIO_PREVIEW_PORT` point the desktop app at a simulated camera, test folders and other ports. `STUDIO_UPDATES` is a test server for updates; with `STUDIO_CAMERA` alone it never asks GitHub. With `STUDIO_CAMERA` it also runs under another name, so it can run beside the user's copy.
 - By hand in a browser: `cargo run -p service -- --camera http://127.0.0.1:8080 --save DIR`, then open the printed address. Add `--record` to start on the Recording tab.
 
 ## Tests
@@ -192,7 +219,7 @@ Run in this order; the interface must be built first.
 | `ui/node_modules/.bin/tauri build --bundles nsis`, then `cd ui && npm run desktop` | The real desktop window and tray, Windows only. If a copy runs from `target/release`, rename its file before building |
 | `cargo test -p camera --test real -- --ignored --test-threads=1` | **Real camera, only on request.** Restores settings; `records_and_stops` leaves one short video on the card |
 
-Not automated, check by hand: start with Windows (switch it on, sign in again, only the tray icon appears), hotkeys inside a full-screen game, clicking the tray icon and its menu, the installer itself, "Show in folder", and anything on a Mac.
+Not automated, check by hand: start with Windows (switch it on, sign in again, only the tray icon appears), hotkeys inside a full-screen game, clicking the tray icon and its menu, the installer itself, a real update (also answering No to Windows' question), the links in About, "Show in folder", and anything on a Mac.
 
 ## Public repository and website
 
@@ -378,7 +405,7 @@ Update: the HERO12 option values are now in `fixtures/hero12/settings.json`, cop
    Then measure CPU, GPU and memory of all processes against GoPro Webcam (installed on this PC) with the same camera and OBS. Count `svchost` (FrameServer) and the WebView2 helpers too. Run the real-camera tests with the user's OK.
 2. With the user's OK, run the real-camera tests, and record a short clip to this computer.
 3. Solve the open problem above with the user, then check memory card recording.
-4. Publish the installer as a GitHub release once the user has tried it on the real camera, and link it from the website ("Get it") and README.
+4. Make the first release (see "Make a release") once the user has tried the app on the real camera, and link `releases/latest/download/better-gocam-setup.exe` from the website ("Get it") and README. Then make a small second one, and update to it from inside the app to prove that updating works.
 
 ## Open questions, to be answered on the real camera
 

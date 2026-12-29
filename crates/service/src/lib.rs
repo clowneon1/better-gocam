@@ -9,10 +9,12 @@ mod preview;
 mod saver;
 mod store;
 mod ts;
+mod update;
 mod web;
 pub use look::{Look, View, FILTERS};
 pub use engine::{Config, Copy, Engine, Mode, Output, Snapshot, Webcam};
 pub use ts::{Demux, Frame};
+pub use update::{Update, Updates};
 
 use std::{net::SocketAddr, sync::Arc};
 

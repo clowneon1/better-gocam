@@ -48,6 +48,9 @@ pub fn router(engine: Arc<Engine>, token: String, port: u16) -> Router {
         .route("/gpu", post(|State(e): E, Json(b): Json<On>| async move { e.set_gpu(b.on); done(Ok(())) }))
         .route("/copy/dismiss", post(|State(e): E| async move { e.dismiss_copy(); done(Ok(())) }))
         .route("/copy/retry", post(|State(e): E| async move { tokio::spawn(async move { e.copy_last().await }); done(Ok(())) }))
+        .route("/update/check", post(|State(e): E| async move { e.check_update().await; done(Ok(())) }))
+        .route("/update/install", post(|State(e): E| async move { done(e.install_update().await) }))
+        .route("/open", post(|State(e): E, Json(b): Json<Named>| async move { done(crate::update::page(&b.name, e.snapshot().update.as_ref()).ok_or("There is no such page.".into()).and_then(|p| show(p.as_ref()))) }))
         .route("/folder", post(|State(e): E| async move { done(open_folder(&e.config.save_dir)) }))
         .layer(axum::middleware::from_fn_with_state(lock.clone(), need_token))
         .with_state(engine);
@@ -129,8 +132,13 @@ async fn preview(e: Arc<Engine>, mut ws: WebSocket) {
 }
 
 fn open_folder(p: &std::path::Path) -> Result<(), String> {
+    std::fs::create_dir_all(p).map_err(|e| format!("Could not open the folder: {e}"))?;
+    show(p.as_os_str())
+}
+/// Opens a folder, or a web page in the user's browser.
+fn show(what: &std::ffi::OsStr) -> Result<(), String> {
     let app = if cfg!(windows) { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-    std::fs::create_dir_all(p).and_then(|_| std::process::Command::new(app).arg(p).spawn()).map(drop).map_err(|e| format!("Could not open the folder: {e}"))
+    std::process::Command::new(app).arg(what).spawn().map(drop).map_err(|e| format!("Could not open it: {e}"))
 }
 
 async fn files(uri: Uri) -> Response {

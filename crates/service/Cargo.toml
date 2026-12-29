@@ -17,9 +17,12 @@ rand = "0.9"
 rust-embed = "8"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 socket2 = "0.6"
+sha2 = "0.10"
+ureq = { version = "3", default-features = false, features = ["native-tls-no-default"] }
 
 [target.'cfg(windows)'.dependencies]
 vcam = { path = "../vcam" }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Registry", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [target."cfg(windows)".dev-dependencies]
 vcam = { path = "../vcam" }

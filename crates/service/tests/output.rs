@@ -7,6 +7,8 @@ use vcam::share::Reader;
 
 const W: usize = 1920;
 const H: usize = 1080;
+/// How often to look for a picture, every 25 ms. Long, because a cloud computer without a graphics card is slow.
+const PATIENCE: usize = 1200;
 struct App { sim: Sim, run: Running, name: String, _dir: tempfile::TempDir }
 impl App {
     async fn new(test: &str) -> Self {
@@ -20,13 +22,13 @@ impl App {
     }
     async fn until(&self, what: &str, ok: impl Fn(&Snapshot) -> bool) {
         let mut rx = self.run.engine.watch();
-        if tokio::time::timeout(Duration::from_secs(20), rx.wait_for(|s| ok(s))).await.is_err() { panic!("never happened: {what}\n{:?}", self.run.engine.snapshot()); }
+        if tokio::time::timeout(Duration::from_secs(40), rx.wait_for(|s| ok(s))).await.is_err() { panic!("never happened: {what}\n{:?}", self.run.engine.snapshot()); }
     }
 }
 /// What an app that has the camera open does: ask for pictures all the time. True once `n` arrived.
 async fn look(r: &Reader, n: usize) -> bool {
     let (mut b, mut got) = (vec![0u8; W * H * 3 / 2], 0);
-    for _ in 0..200 {
+    for _ in 0..PATIENCE {
         r.alive();
         let new = r.wait(0);
         if new && unsafe { r.copy_to(b.as_mut_ptr(), W, W, H) } {
@@ -60,7 +62,7 @@ async fn another_app_gets_the_picture_without_our_window() {
 /// The color part of the newest picture, as an app sees it.
 async fn color(r: &Reader) -> Vec<u8> {
     let mut b = vec![0u8; W * H * 3 / 2];
-    for _ in 0..200 {
+    for _ in 0..PATIENCE {
         r.alive();
         if r.wait(0) && unsafe { r.copy_to(b.as_mut_ptr(), W, W, H) } { return b[W * H..].to_vec(); }
         tokio::time::sleep(Duration::from_millis(25)).await;
@@ -85,7 +87,7 @@ async fn other_apps_get_the_changed_colors_while_they_watch() {
 /// The newest picture's brightness, as an app sees it.
 async fn light(r: &Reader) -> Vec<u8> {
     let mut b = vec![0u8; W * H * 3 / 2];
-    for _ in 0..200 {
+    for _ in 0..PATIENCE {
         r.alive();
         if r.wait(0) && unsafe { r.copy_to(b.as_mut_ptr(), W, W, H) } { b.truncate(W * H); return b; }
         tokio::time::sleep(Duration::from_millis(25)).await;

@@ -86,6 +86,10 @@ None of these need a camera. [HANDOVER.md](HANDOVER.md) covers the desktop windo
 
 The app can only send commands on a fixed list. Firmware updates and deleting files aren't on it, and a test checks that. It uses GoPro's published [Open GoPro](https://gopro.github.io/OpenGoPro/) interface.
 
+## Updates and privacy
+
+When you open the app, it asks GitHub whether there is a newer version, at most once an hour. If there is one, an **Update** button appears. It is downloaded and installed only if you click **Update now**, and only if it matches the checksum GitHub lists. Nothing about you or your camera is sent, and the app itself contacts nothing else on the internet.
+
 ## Licence
 
 [MIT](LICENSE). This is an independent project, not made or endorsed by GoPro. GoPro and HERO are trademarks of GoPro, Inc.

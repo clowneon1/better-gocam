@@ -30,7 +30,8 @@ fn follow(app: AppHandle, test: bool) {
         let mut rx = engine.watch();
         let (mut had, mut start) = (None, engine.snapshot().autostart);
         loop {
-            let (want, auto) = { let s = rx.borrow_and_update(); (s.hotkeys.then(|| s.own_presets.len().min(9)), s.autostart) };
+            let (want, auto, leave) = { let s = rx.borrow_and_update(); (s.hotkeys.then(|| s.own_presets.len().min(9)), s.autostart, s.installing) };
+            if leave { app.exit(0); return; } // the installer opens the new version
             if want != had {
                 had = want;
                 let hot = app.global_shortcut();
@@ -75,6 +76,7 @@ fn main() {
             if quit { std::process::exit(0); } // nothing was running
             let mut config = service::Config::default();
             config.desktop = true;
+            config.updates = if testing { std::env::var("STUDIO_UPDATES").ok().map(|u| service::Updates::test(&u)) } else { Some(service::Updates::github()) };
             config.camera = test;
             config.preview_port = port("STUDIO_PREVIEW_PORT", config.preview_port);
             config.data_dir = std::env::var_os("STUDIO_DATA_DIR").map(Into::into);

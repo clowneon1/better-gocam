@@ -4,6 +4,10 @@
 !define CAMERA "Software\Classes\CLSID\{7D1C2F0E-5B0A-4C1E-9D4E-2A6B8F3C71E5}"
 
 !macro NSIS_HOOK_PREINSTALL
+  ; Over an older version: let a running copy finish and release the camera, instead of ending it by force.
+  IfFileExists "$INSTDIR\better-gocam.exe" 0 +3
+    ExecWait '"$INSTDIR\better-gocam.exe" --quit'
+    Sleep 2500
   ; The service may still hold the old file. Windows allows renaming it, so an update never needs a restart.
   Delete "$INSTDIR\vcam.old"
   Rename "$INSTDIR\vcam.dll" "$INSTDIR\vcam.old"

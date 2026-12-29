@@ -5,6 +5,7 @@ import { flat, WHOLE } from './view';
 
 const C = (o: Record<string, string>) => Object.entries(o).map(([id, name]) => ({ id: +id, name }));
 const snap = (over: Partial<m.Snapshot> = {}): m.Snapshot => ({
+  version: '0.1.0', update: null, updateError: null, updating: null, installing: false,
   output: '', outputError: null, look: plain(), view: flat(), place: WHOLE, frozen: false, desktop: false, hotkeys: false, autostart: false, desktopNote: '', ownPresets: [], filters: [], gpu: true, gpuName: '',
   mode: 'record', webcam: { lens: 4, res: 12 }, videoError: null, connected: true, model: 'HERO12 Black', firmware: '', battery: null, hot: false, busy: false, recording: false, recordSeconds: 0, card: 'ok', secondsLeft: 47377, photosLeft: 15034,
   group: 'video', preset: 7, clockWrong: null, copy: null, autoCopy: true, saveDir: '', previewLive: false,

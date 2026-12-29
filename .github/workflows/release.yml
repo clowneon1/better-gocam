@@ -1,0 +1,29 @@
+# A tag such as v0.2.0 builds the Windows installer and makes a DRAFT release from it. Publishing the draft is what
+# offers the update to everyone who has the app. Steps: "Make a release" in HANDOVER.md.
+name: Release
+on: { push: { tags: ["v*"] } }
+permissions: { contents: write }
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: The tag must be the version in Cargo.toml
+        run: |
+          VERSION=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+          [ "$GITHUB_REF_NAME" = "v$VERSION" ] || { echo "The tag is $GITHUB_REF_NAME, but Cargo.toml says $VERSION"; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - run: choco install ffmpeg -y
+      - run: cd ui && npm ci && npm test && npm run build
+      - run: cargo test -- --test-threads=1
+      - run: ui/node_modules/.bin/tauri build --bundles nsis
+      - name: Make the draft
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          # The app only accepts the first name (file_name in crates/service/src/update.rs). The second never changes, for links.
+          cp target/release/bundle/nsis/*"_${VERSION}_x64-setup.exe" "better-gocam_${VERSION}_x64-setup.exe"
+          cp "better-gocam_${VERSION}_x64-setup.exe" better-gocam-setup.exe
+          gh release create "$GITHUB_REF_NAME" better-gocam*-setup.exe --draft --verify-tag --title "Better GoCam $VERSION" --notes "- **What changed.** Write one line for each change here. The app shows the lines above the first heading."
