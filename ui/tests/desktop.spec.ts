@@ -22,7 +22,8 @@ test('desktop window records, remembers choices, stays in the tray and releases 
     for (const end = Date.now() + (slow ? 90_000 : 15_000); !browser && p.exitCode === null && Date.now() < end;) browser = await chromium.connectOverCDP('http://127.0.0.1:9433').catch(() => new Promise<null>(r => setTimeout(() => r(null), 250)));
     if (!browser) {
       const service = await fetch('http://127.0.0.1:47712/').then(r => `answers ${r.status}`, () => 'does not answer');
-      const parts = spawnSync('tasklist', ['/FI', 'IMAGENAME eq msedgewebview2.exe'], { encoding: 'utf8' }).stdout.trim();
+      // Did the browser part get the port this test needs, and does anything listen there?
+      const parts = spawnSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | Where-Object { $_.CommandLine -match 'better-gocam.exe' -and $_.CommandLine -notmatch '--type=' } | ForEach-Object { 'port: ' + [regex]::Match($_.CommandLine, '--remote-debugging-port=[0-9]+').Value }; netstat -ano | Select-String ':9433'; 'Administrator: ' + ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators')"], { encoding: 'utf8' }).stdout.trim();
       throw new Error(`The window did not open. App: ${p.exitCode === null ? 'still running' : `ended with ${p.exitCode}`}. Its service ${service}. Browser parts:\n${parts}`);
     }
     let page = browser!.contexts()[0].pages()[0];

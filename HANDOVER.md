@@ -77,7 +77,7 @@ In the cloud (`CI` set) the browser tests run two at a time and wait longer. On 
 
 **In short.** Done: everything in "Plan and design", tested on the simulated camera; the code and website are public. Left: a try on the real camera, then the first release. Nobody can download an installer yet.
 
-- The newest installer is `target/release/bundle/nsis/Better GoCam_0.1.0_x64-setup.exe`, built 2026-12-29 20:17 with the newest changes (filter deletion, `.mp4` without FFmpeg). The user has not said that they installed it. Ignore `GoPro Studio_0.1.0_x64-setup.exe` beside it; it is an old build.
+- The newest installer is `target/release/bundle/nsis/Better GoCam_0.1.0_x64-setup.exe`, built 2026-12-29 with everything described here, tray dot and older cameras included. The user has not said that they installed it. Ignore `GoPro Studio_0.1.0_x64-setup.exe` beside it; it is an old build.
 - Both tabs are built and pass on the simulated camera. The camera for other apps is installed on this PC and works in OBS 32 with the real HERO12.
 - **The new webcam code has not run on the real camera.** The same commands in the same order did work there from the probe scripts. Check with the real-camera tests below.
 - Recording to the memory card is **blocked on the real camera** (see "Open problem"). Recording to this computer should not be affected, because it never uses the shutter.
@@ -131,7 +131,7 @@ Check afterwards with `cargo test -p camera --test real -- --ignored --test-thre
 | Set the clock | Not tried, needs the user's OK | Yes |
 | Unplugged, hot, no card, cut download | Not tried | Yes |
 
-All default tests passed on 2026-12-29 on Windows: 56 interface unit, 121 Rust, 49 browser (app and website), and the desktop window test (tray, remembered choices, real hotkey presses, closing for an update). The simulated picture is full range BT.709 like the real one. The installer is about 3.4 MB. The real-camera tests have not been run with this version. `VirtualCamera::start` and `src-tauri/camera.nsh` have no automated run, because they need administrator rights: check them by hand by installing.
+All default tests passed on 2026-12-29 on Windows: 56 interface unit, 126 Rust, 51 browser (app and website), and the desktop window test (tray, remembered choices, real hotkey presses, closing for an update). The simulated picture is full range BT.709 like the real one. The installer is about 3.4 MB. The real-camera tests have not been run with this version. `VirtualCamera::start` and `src-tauri/camera.nsh` have no automated run, because they need administrator rights: check them by hand by installing.
 
 ### Colors
 
@@ -419,6 +419,25 @@ Update: the HERO12 option values are now in `fixtures/hero12/settings.json`, cop
 3. With the user's OK, run the real-camera tests, and record a short clip to this computer.
 4. Solve the open problem above with the user, then check memory card recording. This need not hold up the first release.
 5. Make the first release, `v0.1.0` (see "Make a release"), once the user is happy with step 2, and link `releases/latest/download/better-gocam-setup.exe` from the website ("Get it") and README. Then make a small 0.1.1 and update to it from inside the app to prove that updating works.
+
+## Other camera models
+
+The app never checks the model. Read from GoPro's `openapi.json` on 2026-12-29 (`x-supported-cameras`, plus the tables in `webcam/start`); nothing here was tried on a camera other than the HERO12:
+
+- **HERO13:** every command the app uses is documented. Should work as it is, at least the webcam.
+- **HERO9, 10, 11 and 11 Mini, as a webcam:** code written 2026-12-29, simulated only (`Faults.older`). `Client::for_model` leaves out `port` and `protocol`, listens on 8554, and does without info, clock and USB control. The camera is then called "GoPro". Memory card (written 2026-12-29, simulated only): the newest file is found by its number in the media list (`newest`), because `last_captured` is missing. The HERO9 has no documented shutter: the app says to use its button, and copies the file afterwards. Settings these models lack do not appear. `Faults.mini` is the 11 Mini.
+- **HERO8:** left out on the user's word (2026-12-29), because it is not in GoPro's public API. GoPro Webcam does support it, so keep saying that in the comparison.
+- **MAX 2, LIT HERO, Mission 1:** the webcam commands do not list them.
+- The spec's labels are incomplete: the webcam commands are labelled HERO13 only, yet work on the HERO12.
+
+## Where the release stands
+
+The user wants v0.1.0 to wait for the camera support above, then testing, then the release. A **draft** v0.1.0 exists on GitHub, built from the older commit a3fef1d: **do not publish it**. Delete it and the tag `v0.1.0`, commit, tag again. Release notes are in `docs/release-0.1.0.md`; README and website are corrected. The download link for README and website is on the local branch `download-link` (not on GitHub). Put it on `main` once the release is public, not before.
+
+- **Tray:** a red dot and "camera connected" while a camera is connected (`red_dot`, `show_connection`). Check by hand that it looks right.
+- **Cloud, Windows:** everything passes except the desktop window test (run 52551622437). After 90 seconds the app, its service and all WebView2 processes were running, but port 9433 did not answer. So the window probably opens and only the test cannot attach. Not proven.
+- **Tests:** the full default suite passed on 2026-12-29 with all of the above: 126 Rust, 56 interface, 51 browser and the desktop window. The mirror and freeze test failed now and then because something in the test picture crosses the spots it reads; it now takes the middle of five pictures.
+- **Cloud, Mac:** GitHub had no free machine three times, so nothing is confirmed there.
 
 ## Open questions, to be answered on the real camera
 

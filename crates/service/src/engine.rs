@@ -162,6 +162,10 @@ pub struct Engine {
 }
 type Res<T> = Result<T, String>;
 fn say(e: CameraError) -> String { e.to_string() }
+/// GoPro does not list the shutter command for the HERO9. What is recorded with its button is copied all the same.
+fn no_shutter(e: CameraError) -> String {
+    match e { CameraError::Http(404) => "This camera can only be started and stopped with its own shutter button. The app still copies the recording.".into(), e => say(e) }
+}
 /// Wide, Narrow, SuperView and Linear.
 const LENSES: [i64; 4] = [0, 2, 3, 4];
 const SIZES: [i64; 2] = [7, 12];
@@ -297,6 +301,7 @@ impl Engine {
                 None => camera::discover().await,
             };
             if let Some((c, info)) = found {
+                let c = c.for_model(&info);
                 if self.connect(&c).await.is_ok() {
                     self.edit(|s| { s.connected = true; s.model = info.model_name; s.firmware = info.firmware_version; });
                     self.start_video(&c).await;
@@ -324,7 +329,8 @@ impl Engine {
         self.apply(first);
         *self.client.lock().unwrap() = Some(c.clone());
         if !self.snapshot().recording { self.learn_labels(c).await?; }
-        self.check_clock(c).await?;
+        // The HERO9 and HERO10 have no clock commands.
+        match self.check_clock(c).await { Err(CameraError::Http(_)) if c.older() => {} r => r? }
         if self.mode().live() { c.usb_control(false).await?; }
         Ok(())
     }
@@ -512,7 +518,7 @@ impl Engine {
         c.shutter(true).await.map_err(|e| match e {
             // Seen on a real HERO12: every status says ready, yet both photo and video are refused.
             CameraError::Http(500) => "The camera refused to start. Try its own shutter button. If that fails too, turn the camera off and on, and check the memory card.".to_string(),
-            e => say(e),
+            e => no_shutter(e),
         })?;
         if photo {
             let s = c.wait_ready(Duration::from_secs(60)).await.map_err(say)?;
@@ -529,7 +535,7 @@ impl Engine {
         if self.is_saving() { self.finish_local().await; return Ok(()); }
         let c = self.client()?;
         let _g = self.command.lock().await;
-        c.shutter(false).await.map_err(say)?;
+        c.shutter(false).await.map_err(no_shutter)?;
         let s = c.wait_ready(Duration::from_secs(20)).await.map_err(say)?;
         self.apply(s);
         if self.capture_pending.swap(false, SeqCst) { self.after_capture(); }

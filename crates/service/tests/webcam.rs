@@ -56,6 +56,28 @@ async fn opens_as_a_webcam_and_shows_the_picture() {
     assert_eq!(a.sim.with(|c| (c.webcam, c.usb)), (Some((12, 4)), false));
     assert!(!a.run.engine.snapshot().recording);
 }
+/// One after another, because these models all send to the same port.
+#[tokio::test]
+async fn older_cameras_work_as_a_webcam_with_the_commands_they_have() {
+    for (model, mini) in [(11, false), (11, true), (10, false), (9, false)] {
+        let sim = Sim::start().await;
+        sim.with(|c| { c.faults.older = model; c.faults.mini = mini; });
+        let a = App::with(sim, true).await;
+        let f = a.run.engine.frames.subscribe();
+        let s = a.until("live", |s| s.connected && s.preview_live).await;
+        assert_eq!((s.model.as_str(), s.webcam.lens), ("GoPro", 4), "HERO{model}");
+        assert_eq!(a.post("webcam", serde_json::json!({"lens": 2, "res": 7})).await.0, 200);
+        a.camera_until("narrow, 720p", |c| c.webcam == Some((7, 2))).await;
+        a.until("live again", |s| s.preview_live).await;
+        a.sim.with(|c| { c.faults.offline = true; c.unplug() });
+        a.until("unplugged", |s| !s.connected).await;
+        a.sim.with(|c| c.faults.offline = false);
+        a.until("back by itself", |s| s.connected && s.preview_live).await;
+        drop(f);
+        a.run.engine.shutdown().await;
+        assert_eq!(a.sim.with(|c| c.webcam), None);
+    }
+}
 #[tokio::test]
 async fn the_camera_rests_while_nobody_watches() {
     let a = App::new(true).await;

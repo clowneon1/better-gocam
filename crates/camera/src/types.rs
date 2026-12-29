@@ -19,6 +19,10 @@ pub struct Info {
     pub model_name: String,
     pub firmware_version: String,
 }
+impl Info {
+    /// HERO9 to HERO11 know fewer commands. Most of them do not even say what they are, so the name is only "GoPro".
+    pub fn older(&self) -> bool { self.model_name == "GoPro" || ["HERO9", "HERO10", "HERO11"].iter().any(|m| self.model_name.starts_with(m)) }
+}
 
 #[derive(Debug, Clone, Deserialize, Default)]
 pub struct State {

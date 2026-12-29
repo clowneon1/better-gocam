@@ -94,18 +94,25 @@ async fn light(r: &Reader) -> Vec<u8> {
     }
     panic!("no picture");
 }
+/// The brightness of both edges: the test picture has red on the left and light blue on the right. Something also moves
+/// across them now and then, for a picture or two, so this takes the middle one of five.
+async fn sides(r: &Reader) -> (i32, i32) {
+    let (mut left, mut right) = (vec![], vec![]);
+    for _ in 0..5 { let b = light(r).await; left.push(b[W * 700 + 40] as i32); right.push(b[W * 700 + W - 40] as i32); }
+    left.sort();
+    right.sort();
+    (left[2], right[2])
+}
 #[tokio::test(flavor = "multi_thread")]
 async fn other_apps_see_a_mirrored_and_a_frozen_picture() {
     let a = App::new("view").await;
     let r = Reader::create(&a.name).unwrap();
     assert!(look(&r, 3).await);
-    // The test picture has red on its left edge and light blue on its right one.
-    let sides = |b: &[u8]| (b[W * 700 + 40] as i32, b[W * 700 + W - 40] as i32);
-    let (left, right) = sides(&light(&r).await);
+    let (left, right) = sides(&r).await;
     assert!(right > left + 60, "{left} {right}");
     a.run.engine.set_view(service::View { mirror: true, ..Default::default() });
     let mut now = (0, 0);
-    for _ in 0..40 { now = sides(&light(&r).await); if now.0 > now.1 + 60 { break; } }
+    for _ in 0..40 { now = sides(&r).await; if (now.0 - right).abs() < 6 && (now.1 - left).abs() < 6 { break; } }
     assert!((now.0 - right).abs() < 6 && (now.1 - left).abs() < 6, "{now:?}, before {left} {right}");
     a.run.engine.freeze(true);
     tokio::time::sleep(Duration::from_millis(500)).await;

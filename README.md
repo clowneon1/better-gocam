@@ -1,6 +1,6 @@
 # Better GoCam
 
-**Unlock your GoPro as a webcam.** Use a HERO12 Black in OBS, Zoom and other apps over USB, with color presets, grading, zoom, mirror and freeze. For Windows, free and open source.
+**Unlock your GoPro as a webcam.** Use a HERO9 to HERO13 Black in OBS, Zoom and other apps over USB, with color presets, grading, zoom, mirror and freeze. For Windows, free and open source.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="docs/demo-dark.png"><img src="docs/demo-light.png" alt="The website demo: the view from a kayak on a lake, with a row of color presets, lenses, a zoom slider and a mirror button"></picture>
 
@@ -12,7 +12,7 @@
 - **Color:** light, warmth, saturation, sharpness, color wheels, a curve, filters with a strength, and your own `.cube` files.
 - **Framing:** four lenses, zoom, move, straighten, rotate and mirror.
 - **Freeze:** the picture stands still while you step away. Hotkeys for this and for your presets work in every app.
-- **Tray:** close the window and other apps keep the picture. It can start with Windows.
+- **Tray:** close the window and other apps keep the picture. A red dot on the icon says that a camera is connected. It can start with Windows.
 - **Recording tab:** save the 1080p picture and sound to your computer as `.mp4`, or record up to 5.3K on the camera's card and copy the file over.
 - **Light:** nothing extra runs while the colors and position are unchanged. "Use graphics card" can be switched off.
 
@@ -30,6 +30,8 @@
 | Saved presets and hotkeys | Simulated camera only |
 | Record the webcam picture and sound to the computer | Simulated camera only |
 | Record on the memory card and copy the file | Simulated camera only |
+| HERO9, HERO10 and HERO11 | Simulated camera only |
+| HERO13 | Not tested yet |
 | In Zoom, Meet and Teams | Not tested yet |
 | Mac version | Not tested yet |
 
@@ -42,7 +44,7 @@
 | Presets and hotkeys | No | Yes |
 | Record while it is a webcam | No | Yes, to the computer |
 | Largest webcam picture | 1080p | 1080p, the camera's limit over USB |
-| Cameras | HERO8 to HERO13 | HERO12 only |
+| Cameras | HERO8 to HERO13 | HERO12, tested. HERO9, 10, 11 and 13 should work, not tested yet |
 | Mac | Yes | Not yet |
 | Tried in Zoom, Meet and Teams | Yes | Not yet, only OBS |
 | Open source | No | Yes |

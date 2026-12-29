@@ -29,6 +29,20 @@ test('records, marks a highlight, stops and saves the file', async ({ app: { pag
   await expect(page.getByText('Saved to this computer')).not.toBeVisible();
 });
 
+test('an older camera records and its file is saved', async ({ app: { page, dir, fault } }) => {
+  await fault('offline=1&older=10');
+  await expect(page.getByText('Connect your camera')).toBeVisible({ timeout: 20_000 });
+  await fault('offline=0');
+  await expect(page.locator('[data-open="2"]')).toContainText('1080p', { timeout: 20_000 });
+  await expect(page.locator('[data-open="108"]')).toHaveCount(0); // it has no shapes to choose from
+  await expect(page.getByText('Camera clock is wrong')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Record', exact: true }).click();
+  await expect(page.getByRole('timer')).toHaveText(/0:0\d/);
+  await page.getByRole('button', { name: 'Stop recording' }).click();
+  await expect(page.getByText('Saved to this computer')).toBeVisible();
+  expect(readdirSync(dir)).toEqual(['GX011984.MP4']);
+});
+
 test('switches to 5.3K and then dims frame rates it cannot do', async ({ app: { page, camera } }) => {
   await page.locator('[data-open="2"]').click();
   await expect(page.locator('.opt')).toHaveText(['5.3K', '4K', '2.7K', '1080p'], { useInnerText: true });

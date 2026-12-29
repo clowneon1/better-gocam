@@ -21,6 +21,25 @@ fn open(app: &AppHandle) {
     });
 }
 
+/// A red dot on the tray icon while a camera is connected.
+fn show_connection(tray: tauri::tray::TrayIcon, engine: std::sync::Arc<service::Engine>, icon: Option<tauri::image::Image<'static>>, name: String) {
+    tauri::async_runtime::spawn(async move {
+        let (mut rx, mut had) = (engine.watch(), false);
+        loop {
+            let on = rx.borrow_and_update().connected;
+            if on != had {
+                had = on;
+                let _ = tray.set_tooltip(Some(if on { format!("{name}: camera connected") } else { name.clone() }));
+                if let Some(i) = &icon {
+                    let new = if on { tauri::image::Image::new_owned(service::red_dot(i.rgba(), i.width(), i.height()), i.width(), i.height()) } else { i.clone() };
+                    let _ = tray.set_icon(Some(new));
+                }
+            }
+            if rx.changed().await.is_err() { return; }
+        }
+    });
+}
+
 /// Keeps hotkeys and starting with the computer as the user set them in the window. `test` uses other keys and leaves the computer's start alone.
 fn follow(app: AppHandle, test: bool) {
     let keys = if test { "Ctrl+Alt+Shift" } else { "Ctrl+Alt" };
@@ -91,7 +110,7 @@ fn main() {
                 .on_menu_event(|app, e| if e.id() == "quit" { app.exit(0) } else { open(app) })
                 .on_tray_icon_event(|t, e| if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e { open(t.app_handle()) });
             if let Some(i) = app.default_window_icon() { tray = tray.icon(i.clone()); }
-            tray.build(app)?;
+            show_connection(tray.build(app)?, app.state::<service::Running>().engine.clone(), app.default_window_icon().map(|i| i.clone().to_owned()), app.config().product_name.clone().unwrap_or_default());
             follow(app.handle().clone(), testing);
             if !hidden { open(app.handle()); }
             Ok(())

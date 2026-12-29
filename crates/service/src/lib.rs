@@ -2,6 +2,7 @@
 //! copies files, and serves the interface to this computer only.
 
 mod copy;
+mod dot;
 mod engine;
 mod mp4;
 #[cfg(windows)]
@@ -12,6 +13,7 @@ mod store;
 mod ts;
 mod update;
 mod web;
+pub use dot::red_dot;
 pub use look::{Look, View, FILTERS};
 pub use engine::{Config, Copy, Engine, Mode, Output, Snapshot, Webcam};
 pub use ts::{Demux, Frame};

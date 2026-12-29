@@ -3,7 +3,7 @@
 
 mod media;
 mod types;
-pub use media::{files_for, FileRef};
+pub use media::{files_for, newest, FileRef};
 pub use types::*;
 
 use std::{fmt, net::Ipv4Addr, time::Duration};
@@ -77,13 +77,16 @@ pub type Result<T> = std::result::Result<T, CameraError>;
 pub struct Client {
     base: String,
     http: reqwest::Client,
+    older: bool,
 }
+/// Where cameras up to the HERO11 send their webcam picture. Most of them cannot be told another port.
+pub const OLD_PORT: u16 = 8554;
 
 impl Client {
     /// `base` is like `http://172.27.189.51:8080`.
     pub fn new(base: &str) -> Self {
         let http = reqwest::Client::builder().no_proxy().connect_timeout(Duration::from_secs(2)).build().expect("http client");
-        Self { base: base.trim_end_matches('/').into(), http }
+        Self { base: base.trim_end_matches('/').into(), http, older: false }
     }
     pub fn base(&self) -> &str {
         &self.base
@@ -111,20 +114,35 @@ impl Client {
         if r.status().is_success() { Ok(()) } else { Err(CameraError::Http(r.status().as_u16())) }
     }
 
-    pub async fn info(&self) -> Result<Info> { self.json("/gopro/camera/info").await }
+    /// Speaks to the camera the way its model needs.
+    pub fn for_model(mut self, i: &Info) -> Self { self.older = i.older(); self }
+    pub fn older(&self) -> bool { self.older }
+    /// GoPro lists this command from the HERO12 on. An older camera is recognized by its state.
+    pub async fn info(&self) -> Result<Info> {
+        match self.json("/gopro/camera/info").await {
+            Err(CameraError::Http(_) | CameraError::BadReply(_)) => self.state().await.map(|_| Info { model_name: "GoPro".into(), firmware_version: String::new() }),
+            r => r,
+        }
+    }
     pub async fn state(&self) -> Result<State> { self.json("/gopro/camera/state").await }
     pub async fn presets(&self) -> Result<Vec<Preset>> {
         Ok(self.json::<PresetFile>("/gopro/camera/presets/get").await?.flatten())
     }
     pub async fn media(&self) -> Result<MediaList> { self.json("/gopro/media/list").await }
-    pub async fn last_captured(&self) -> Result<LastCaptured> { self.json("/gopro/media/last_captured").await }
+    pub async fn last_captured(&self) -> Result<LastCaptured> {
+        if !self.older { return self.json("/gopro/media/last_captured").await; }
+        newest(&self.media().await?).ok_or_else(|| CameraError::BadReply("no files".into()))
+    }
     pub async fn clock(&self) -> Result<Clock> { self.json("/gopro/camera/get_date_time").await }
     pub async fn set_clock(&self, c: &Clock) -> Result<()> {
         self.act("/gopro/camera/set_date_time", &[("date", c.date.clone()), ("time", c.time.clone()), ("tzone", c.tzone.to_string()), ("dst", c.dst.to_string())]).await
     }
     pub async fn keep_alive(&self) -> Result<()> { self.act("/gopro/camera/keep_alive", &[]).await }
     pub async fn usb_control(&self, on: bool) -> Result<()> {
-        self.act("/gopro/camera/control/wired_usb", &[("p", (on as u8).to_string())]).await
+        match self.act("/gopro/camera/control/wired_usb", &[("p", (on as u8).to_string())]).await {
+            Err(CameraError::Http(_)) if self.older => Ok(()), // the HERO9 has no such command
+            r => r,
+        }
     }
     pub async fn shutter(&self, on: bool) -> Result<()> {
         self.act(if on { "/gopro/camera/shutter/start" } else { "/gopro/camera/shutter/stop" }, &[]).await
@@ -136,7 +154,9 @@ impl Client {
 
     /// Starts the webcam picture. USB control must be off. `res` is 7 (720p) or 12 (1080p).
     pub async fn webcam_start(&self, res: i64, lens: i64, port: u16) -> Result<()> {
-        let r = self.get("/gopro/webcam/start", &[("res", res.to_string()), ("fov", lens.to_string()), ("port", port.to_string()), ("protocol", "TS".into())]).await?;
+        let mut q = vec![("res", res.to_string()), ("fov", lens.to_string())];
+        if !self.older { q.extend([("port", port.to_string()), ("protocol", "TS".into())]); }
+        let r = self.get("/gopro/webcam/start", &q).await?;
         let code = r.status();
         // Refusals can arrive with an error number, whatever the HTTP status.
         let error = serde_json::from_str::<WebcamReply>(&r.text().await?).unwrap_or_default().error;
@@ -229,7 +249,8 @@ impl Client {
 fn never_allowed(setting: i64, now: &State) -> Option<i64> {
     match setting {
         id::FPS => Some(if now.setting(id::ANTI_FLICKER) == Some(3) { 0 } else { 13 }), // 240 at 50 Hz, 200 at 60 Hz
-        id::RESOLUTION => Some(if now.setting(id::ASPECT) == Some(1) { 107 } else { 9 }), // a size from another shape
+        // A size from another shape. Older cameras have no shapes, so there every guess could be a real change.
+        id::RESOLUTION => now.setting(id::ASPECT).map(|a| if a == 1 { 107 } else { 9 }),
         id::LENS if now.setting(id::MAX_LENS) == Some(0) => Some(7), // needs the Max Lens Mod
         _ => None,
     }

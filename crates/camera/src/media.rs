@@ -1,4 +1,4 @@
-use crate::MediaList;
+use crate::{LastCaptured, MediaList};
 use serde::Serialize;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -11,6 +11,15 @@ impl FileRef {
             !s.is_empty() && !s.starts_with('.') && !s.contains("..") && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-')
         })
     }
+}
+
+/// The newest capture, for cameras that cannot say it themselves. Goes by the number in the name, which always counts up.
+/// The camera's clock is no help: it starts over when the battery was out.
+pub fn newest(list: &MediaList) -> Option<LastCaptured> {
+    let number = |name: &str| { let stem = name.split('.').next()?; stem.get(stem.len().checked_sub(4)?..)?.parse::<u32>().ok() };
+    list.media.iter().flat_map(|d| d.fs.iter().map(move |f| (d, f)))
+        .filter_map(|(d, f)| Some(((&d.d, f.l.as_ref().and_then(|l| l.parse().ok()).or_else(|| number(&f.n))?), f)))
+        .max_by_key(|(at, _)| *at).map(|((dir, _), f)| LastCaptured { folder: dir.clone(), file: f.n.clone() })
 }
 
 /// Every file that belongs to one capture. Long videos are split into chapters
@@ -39,6 +48,20 @@ mod tests {
     fn list(json: &str) -> MediaList { serde_json::from_str(json).unwrap() }
     fn names(v: Vec<FileRef>) -> Vec<String> { v.into_iter().map(|f| f.name).collect() }
 
+    #[test]
+    fn finds_the_newest_capture_by_its_number() {
+        let newest = |json: &str| newest(&list(json)).map(|l| (l.folder, l.file));
+        let is = |d: &str, f: &str| Some((d.to_string(), f.to_string()));
+        assert_eq!(newest(include_str!("../../../fixtures/hero12/media.json")), is("100GOPRO", "GX011983.MP4"));
+        // Neither the order nor a wrong clock matters.
+        assert_eq!(newest(r#"{"media":[{"d":"100GOPRO","fs":[{"n":"GX010043.MP4","cre":"1"},{"n":"GX010042.MP4","cre":"99"}]}]}"#), is("100GOPRO", "GX010043.MP4"));
+        // After 9999 the camera goes on in a new folder.
+        assert_eq!(newest(r#"{"media":[{"d":"101GOPRO","fs":[{"n":"GOPR0001.JPG"}]},{"d":"100GOPRO","fs":[{"n":"GX019999.MP4"}]}]}"#), is("101GOPRO", "GOPR0001.JPG"));
+        // A burst is listed by its first photo, but ends later.
+        assert_eq!(newest(r#"{"media":[{"d":"100GOPRO","fs":[{"n":"G0010010.JPG","g":"1","b":"10","l":"39","m":[]},{"n":"GOPR0009.JPG"}]}]}"#), is("100GOPRO", "G0010010.JPG"));
+        assert_eq!(newest(r#"{"media":[{"d":"100GOPRO","fs":[{"n":"x"},{"n":"odd.name"}]}]}"#), None);
+        assert_eq!(newest(r#"{"media":[]}"#), None);
+    }
     #[test]
     fn collects_all_chapters_of_a_long_video() {
         let l = list(r#"{"media":[{"d":"100GOPRO","fs":[{"n":"GX020042.MP4","s":"1"},{"n":"GX010042.MP4","s":"1"},{"n":"GX010043.MP4","s":"1"}]}]}"#);

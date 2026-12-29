@@ -32,14 +32,15 @@ pub async fn run(e: Arc<Engine>, c: Client) {
 
 async fn once(e: &Arc<Engine>, c: &Client) -> std::io::Result<bool> {
     let bad = std::io::Error::other::<String>;
+    // Recording's preview takes any port on every model, only the webcam does not.
+    let port = if c.older() && e.snapshot().mode != Mode::Record { camera::OLD_PORT } else { e.config.preview_port };
     let from: IpAddr = c.host().parse().map_err(|_| bad("address".into()))?;
     let socket = socket2::Socket::new(socket2::Domain::IPV4, socket2::Type::DGRAM, None)?;
     let _ = socket.set_recv_buffer_size(4 << 20);
     socket.set_nonblocking(true)?;
-    socket.bind(&std::net::SocketAddr::from(([0, 0, 0, 0], e.config.preview_port)).into())?;
+    socket.bind(&std::net::SocketAddr::from(([0, 0, 0, 0], port)).into())?;
     let socket = tokio::net::UdpSocket::from_std(socket.into())?;
 
-    let port = e.config.preview_port;
     {
         let _one = e.command.lock().await;
         let s = e.snapshot();

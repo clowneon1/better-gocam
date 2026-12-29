@@ -33,6 +33,10 @@ pub struct Faults {
     pub ignore_shutter: bool,
     /// Refuses photo and video with error 500 while every status says ready.
     pub refuse_shutter: bool,
+    /// Acts as an older model: 9, 10 or 11. Follows GoPro's list of commands, not a real camera.
+    pub older: u32,
+    /// Together with `older: 11`: the HERO11 Black Mini, which cannot be told a port.
+    pub mini: bool,
     /// Refuses to start the webcam.
     pub refuse_webcam: bool,
 }
@@ -106,6 +110,8 @@ impl Inner {
         self.touch();
     }
 }
+/// Settings GoPro lists from the HERO12 on.
+const NEWER: [i64; 13] = [108, 171, 172, 182, 183, 184, 186, 187, 189, 190, 191, 192, 193];
 /// Size of every simulated file.
 pub const SIZE: usize = 3_000_000;
 pub fn file_bytes() -> Vec<u8> { (0..SIZE).map(|i| (i * 7 + i / 251) as u8).collect() }
@@ -165,7 +171,14 @@ async fn gate(Ax(c): Ax<Shared>, req: axum::extract::Request, next: axum::middle
     if !path.starts_with("/sim") {
         let mut c = c.lock().unwrap();
         if c.faults.offline { return StatusCode::SERVICE_UNAVAILABLE.into_response(); }
+        let has = |p: &str| path.starts_with(p);
+        let missing = match c.faults.older {
+            0 => false,
+            n => has("/gopro/camera/info") || has("/gopro/media/last_captured") || n < 11 && (has("/gopro/camera/get_date") || has("/gopro/camera/set_date"))
+                || n < 10 && (has("/gopro/camera/control") || has("/gopro/camera/shutter") || has("/gopro/media/hilight")),
+        };
         c.calls.push(path);
+        if missing { return StatusCode::NOT_FOUND.into_response(); }
     }
     next.run(req).await
 }
@@ -181,6 +194,8 @@ async fn fault(Ax(c): Ax<Shared>, Query(q): Q) -> Response {
     on("no_card", &mut c.faults.no_card);
     on("refuse_shutter", &mut c.faults.refuse_shutter);
     on("refuse_webcam", &mut c.faults.refuse_webcam);
+    on("mini", &mut c.faults.mini);
+    if let Some(n) = q.get("older") { c.faults.older = n.parse().unwrap_or(0); }
     ok()
 }
 
@@ -194,6 +209,7 @@ async fn state(Ax(c): Ax<Shared>) -> Response {
     st["6"] = json!(c.faults.hot as u8);
     st["116"] = json!(c.usb as u8);
     if c.faults.no_card { st["33"] = json!(2); }
+    if c.faults.older > 0 { s["settings"].as_object_mut().unwrap().retain(|k, _| !NEWER.contains(&k.parse().unwrap_or(0))); }
     Json(s).into_response()
 }
 
@@ -201,7 +217,7 @@ async fn setting(Ax(c): Ax<Shared>, Query(q): Q) -> Response {
     let mut c = c.lock().unwrap();
     let n = |k| q.get(k).and_then(|v: &String| v.parse::<i64>().ok());
     let (Some(id), Some(opt)) = (n("setting"), n("option")) else { return StatusCode::BAD_REQUEST.into_response() };
-    let all = c.options(id);
+    let all = if c.faults.older > 0 && NEWER.contains(&id) { vec![] } else { c.options(id) };
     let list = |ids: Option<&Vec<i64>>| -> Vec<Value> { all.iter().filter(|(i, _)| ids.is_none_or(|a| a.contains(i))).map(|(i, n)| json!({"display_name": n, "id": i})).collect() };
     let reject = |v: Value| (StatusCode::FORBIDDEN, Json(v)).into_response();
     if all.is_empty() { return reject(json!({"error": 2, "setting_id": id, "option_id": opt})); }
@@ -282,6 +298,7 @@ async fn webcam_start(Ax(c): Ax<Shared>, ConnectInfo(peer): ConnectInfo<SocketAd
     let no = |e: i64| (StatusCode::BAD_REQUEST, Json(json!({"status": 1, "error": e}))).into_response();
     {
         let mut c = c.lock().unwrap();
+        if c.faults.older > 0 && q.contains_key("protocol") || (c.faults.mini || matches!(c.faults.older, 9 | 10)) && q.contains_key("port") { return no(6); }
         if ![7, 12].contains(&res) || ![0, 2, 3, 4].contains(&lens) { return no(6); }
         if c.usb || c.recording() || c.faults.refuse_webcam { return no(7); }
         c.webcam = Some((res, lens));

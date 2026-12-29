@@ -52,6 +52,58 @@ async fn records_then_copies_the_original() {
     assert_eq!(names(a.dir.path()), ["GX011984.MP4"]);
     assert!(std::fs::read(a.dir.path().join("GX011984.MP4")).unwrap() == sim::file_bytes());
 }
+/// A camera from before the HERO12, connected on the Recording tab.
+async fn older(model: u32) -> App {
+    let sim = Sim::start().await;
+    sim.with(|c| c.faults.older = model);
+    let a = App::with(sim).await;
+    a.until("connected", |s| s.connected).await;
+    a
+}
+#[tokio::test]
+async fn older_cameras_record_and_the_right_file_is_copied() {
+    for model in [11, 10] {
+        let a = older(model).await;
+        let s = a.run.engine.snapshot();
+        assert!(!s.labels.contains_key(&108) && s.labels.contains_key(&2), "HERO{model}: only settings it has");
+        assert_eq!(s.clock_wrong.is_some(), model == 11);
+        for n in 1984..1986 {
+            assert_eq!(a.go("record").await.0, 200, "HERO{model}");
+            assert_eq!(a.go("highlight").await.0, 200);
+            assert_eq!(a.go("stop").await.0, 200);
+            let name = format!("GX01{n}.MP4");
+            a.until("copied", |s| s.copy.as_ref().is_some_and(|c| c.done && c.name == name)).await;
+        }
+        assert_eq!(names(a.dir.path()), ["GX011984.MP4", "GX011985.MP4"]);
+        assert!(std::fs::read(a.dir.path().join("GX011985.MP4")).unwrap() == sim::file_bytes());
+        assert!(!a.sim.with(|c| c.calls.iter().any(|p| p.contains("last_captured"))), "never asks for what it does not have");
+    }
+}
+#[tokio::test]
+async fn asking_an_older_camera_what_fits_changes_nothing() {
+    let a = older(11).await;
+    let before = a.sim.with(|c| c.setting(2));
+    assert_eq!(a.run.engine.allowed(2).await.unwrap(), None, "it cannot say");
+    assert_eq!(a.sim.with(|c| c.setting(2)), before);
+    assert!(!a.sim.with(|c| c.calls.iter().any(|p| p.contains("setting=2&option=9"))), "1080p is a real choice there");
+    assert_eq!(a.post("setting", serde_json::json!({"setting": 2, "option": 1})).await.0, 200);
+    assert_eq!(a.sim.with(|c| c.setting(2)), 1);
+}
+#[tokio::test]
+async fn a_hero9_is_started_by_its_button_and_copied_all_the_same() {
+    let a = older(9).await;
+    let (code, why) = a.go("record").await;
+    assert!(code == 409 && why.contains("its own shutter button"), "{why}");
+    // Its button does the same as the command this model does not have.
+    for mode in ["start", "stop"] {
+        a.sim.with(|c| c.faults.older = 0);
+        reqwest::get(format!("{}/gopro/camera/shutter/{mode}", a.sim.url())).await.unwrap();
+        a.sim.with(|c| c.faults.older = 9);
+        a.until(mode, |s| s.recording == (mode == "start")).await;
+    }
+    a.until("copied", |s| s.copy.as_ref().is_some_and(|c| c.done)).await;
+    assert_eq!(names(a.dir.path()), ["GX011984.MP4"]);
+}
 #[tokio::test]
 async fn a_recording_stopped_on_the_camera_is_copied_too() {
     let a = App::ready().await;
