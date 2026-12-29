@@ -158,4 +158,6 @@ test('fits a small window and hides the panel on request', async ({ app: { page 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Show or hide settings' }).click();
   await expect(page.locator('.preset').first()).not.toBeVisible();
+  await page.reload();
+  await expect(page.locator('.preset').first()).toBeVisible(); // open again at every start
 });

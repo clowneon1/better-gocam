@@ -18,6 +18,10 @@ jobs:
       - run: cargo test -- --test-threads=1
       - run: cargo build --bins && cd ui && npm run e2e
       - run: ui/node_modules/.bin/tauri build
+      # This computer runs as administrator, where the window's browser part did not get the port the test asks for.
+      - if: runner.os == 'Windows'
+        shell: cmd
+        run: reg add "HKLM\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments" /v better-gocam.exe /t REG_SZ /d "--remote-debugging-port=9433" /f
       - if: runner.os == 'Windows'
         run: cd ui && npm run desktop
       - uses: actions/upload-artifact@v4

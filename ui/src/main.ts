@@ -16,7 +16,7 @@ const { esc } = m;
 const dark = matchMedia('(prefers-color-scheme:dark)');
 let s: m.Snapshot | null = null;
 const ui = {
-  open: null as number | string | null, part: 'Picture' as L.Part, picking: false, naming: false, bin: '', drop: '', original: false, can: null as number[] | null, asking: false, pending: false, error: '', marks: 0, panel: localStorage.getItem('panel') !== 'off', shape: 16 / 9, picture: false, seen: '',
+  open: null as number | string | null, part: 'Picture' as L.Part, picking: false, naming: false, bin: '', drop: '', original: false, can: null as number[] | null, asking: false, pending: false, error: '', marks: 0, panel: true, shape: 16 / 9, picture: false, seen: '',
   theme: (localStorage.getItem('theme') ?? 'system') as m.Theme, last: {} as Partial<Record<m.Group, number>>,
 };
 
@@ -237,7 +237,7 @@ const actions: Record<string, () => void> = {
   check,
   update: () => void send('update/install').catch(() => {}), // what went wrong is in the state too
   theme: () => { ui.theme = m.nextTheme(ui.theme); localStorage.setItem('theme', ui.theme); render(); },
-  panel: () => { ui.panel = !ui.panel; localStorage.setItem('panel', ui.panel ? 'on' : 'off'); render(); styles(); },
+  panel: () => { ui.panel = !ui.panel; render(); styles(); },
   auto: () => void grab(160, 90).then(p => setLook(L.auto(p, look)), failed),
   white: () => { ui.picking = true; void open(null); },
   name: () => { ui.naming = true; render(); $<HTMLInputElement>('.naming input').focus(); },

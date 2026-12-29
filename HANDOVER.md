@@ -131,7 +131,7 @@ Check afterwards with `cargo test -p camera --test real -- --ignored --test-thre
 | Set the clock | Not tried, needs the user's OK | Yes |
 | Unplugged, hot, no card, cut download | Not tried | Yes |
 
-All default tests passed on 2026-12-29 on Windows: 56 interface unit, 126 Rust, 51 browser (app and website), and the desktop window test (tray, remembered choices, real hotkey presses, closing for an update). The simulated picture is full range BT.709 like the real one. The installer is about 3.4 MB. The real-camera tests have not been run with this version. `VirtualCamera::start` and `src-tauri/camera.nsh` have no automated run, because they need administrator rights: check them by hand by installing.
+All default tests passed on 2026-12-29 on Windows: 56 interface unit, 127 Rust, 50 browser (app and website), and the desktop window test (tray, remembered choices, real hotkey presses, closing for an update). The simulated picture is full range BT.709 like the real one. The installer is about 3.4 MB. The real-camera tests have not been run with this version. `VirtualCamera::start` and `src-tauri/camera.nsh` have no automated run, because they need administrator rights: check them by hand by installing.
 
 ### Colors
 
@@ -182,7 +182,7 @@ The updater only sees published releases, so nothing reaches users before step 4
 
 ### Settings that are remembered
 
-- `%APPDATA%\Better GoCam\settings.json`: lens, quality, colors, position, own presets, hotkeys on or off, automatic transfer, graphics card. Added filters are in `filters` beside it. The webcam starts with **Linear** (the user's choice), whatever the camera had. Light flicker is remembered by the camera itself. Theme, side panel and "record to" are kept by the window. The app always opens on the Webcam tab.
+- `%APPDATA%\Better GoCam\settings.json`: lens, quality, colors, position, own presets, hotkeys on or off, automatic transfer, graphics card. Added filters are in `filters` beside it. The webcam starts with **Linear** (the user's choice), whatever the camera had. Light flicker is remembered by the camera itself. Theme and "record to" are kept by the window. The side panel is open at every start (user's request), also after it was hidden. The app always opens on the Webcam tab.
 - "Use graphics card" (user's request, as in GoPro Webcam) shows the card's name. Off moves the decoding and the colors for other apps to the processor, and the window's decoding too. The window still draws colors with WebGL. GoPro's app lets people choose between several cards; ours uses Windows' first one.
 - 30 fps at 50 Hz is not possible: the camera ties 50 Hz to 25 fps and 60 Hz to 29.97 (user asked, 2026-12-29).
 
@@ -434,9 +434,9 @@ The app never checks the model. Read from GoPro's `openapi.json` on 2026-12-29 (
 
 The user wants v0.1.0 to wait for the camera support above, then testing, then the release. A **draft** v0.1.0 exists on GitHub, built from the older commit a3fef1d: **do not publish it**. Delete it and the tag `v0.1.0`, commit, tag again. Release notes are in `docs/release-0.1.0.md`; README and website are corrected. The download link for README and website is on the local branch `download-link` (not on GitHub). Put it on `main` once the release is public, not before.
 
-- **Tray:** a red dot and "camera connected" while a camera is connected (`red_dot`, `show_connection`). Check by hand that it looks right.
-- **Cloud, Windows:** everything passes except the desktop window test (run 52551622437). After 90 seconds the app, its service and all WebView2 processes were running, but port 9433 did not answer. So the window probably opens and only the test cannot attach. Not proven.
-- **Tests:** the full default suite passed on 2026-12-29 with all of the above: 126 Rust, 56 interface, 51 browser and the desktop window. The mirror and freeze test failed now and then because something in the test picture crosses the spots it reads; it now takes the middle of five pictures.
+- **Tray:** a red dot and "camera connected" while a camera is connected (`red_dot`, `show_connection`). Seen by the user in the real tray; they found it too big, so it is smaller now and in the top right corner, as they asked. Three new logos were offered and the user kept the old one.
+- **Cloud, Windows:** everything passes except the desktop window test (last run 52558623370, commit 73a5225). The window's browser part starts there without the test's port 9433. The cloud computer runs as administrator, which is probably why it ignores `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` (not confirmed). `build.yml` now also sets the port in the registry, on the cloud computer only. **Not tried in the cloud yet.** The Mac job found no free computer again.
+- **Tests:** on 2026-12-29 the full default suite passed on this PC, including the smaller dot and the side panel: 127 Rust, 56 interface, 50 browser and the desktop window. The color wheel test failed now and then (3 of 12) because it measured the popup while it was sliding in; it now waits for that to end (40 of 40). The mirror and freeze test failed now and then because something in the test picture crosses the spots it reads; it now takes the middle of five pictures.
 - **Cloud, Mac:** GitHub had no free machine three times, so nothing is confirmed there.
 
 ## Open questions, to be answered on the real camera

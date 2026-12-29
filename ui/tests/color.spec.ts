@@ -124,11 +124,15 @@ test('deletes an added filter after asking, also when a preset uses it', async (
   await expect(mine).toHaveCount(0);
 });
 
+/** Popups slide in. Places measured before that ends are a few points off. */
+const settled = (page: Page) => page.locator('.pop').evaluate(e => Promise.all(e.getAnimations().map(a => a.finished)).then(() => {}));
 test('grading wheels and curve work with mouse and keyboard', async ({ app: { page } }) => {
   await live(page);
   await part(page, 'Grading');
   await tile(page, 'w0').click();
-  const w = page.getByRole('slider', { name: 'Shadows color' }), b = (await w.boundingBox())!;
+  const w = page.getByRole('slider', { name: 'Shadows color' });
+  await settled(page);
+  const b = (await w.boundingBox())!;
   await page.mouse.click(b.x + b.width * .2, b.y + b.height / 2);
   await expect(tile(page, 'w0').locator('b')).toHaveText('60');
   await expect(w).toHaveAttribute('aria-valuetext', /180 degrees/);
@@ -138,6 +142,8 @@ test('grading wheels and curve work with mouse and keyboard', async ({ app: { pa
   await page.locator('.pop').getByRole('button', { name: 'Reset' }).click();
   await expect(tile(page, 'w0').locator('b')).toHaveText('Neutral');
   await tile(page, 'curve').click();
+  await page.locator('.curve').waitFor();
+  await settled(page);
   const c = (await page.locator('.curve').boundingBox())!;
   await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
   await page.mouse.down();
