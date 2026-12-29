@@ -2,9 +2,9 @@
 
 **Unlock your GoPro as a webcam.** Use a HERO12 Black in OBS, Zoom and other apps over USB, with color presets, grading, zoom, mirror and freeze. For Windows, free and open source.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/demo-dark.png"><img src="docs/demo-light.png" alt="The website demo: a drawn person at a desk, with a row of color presets, a zoom slider and a mirror button"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/demo-dark.png"><img src="docs/demo-light.png" alt="The website demo: the view from a kayak on a lake, with a row of color presets, lenses, a zoom slider and a mirror button"></picture>
 
-*The interactive demo from the website. The person is drawn, not camera footage. The presets are the app's own.*
+*The interactive demo from the website. The scene is drawn, not camera footage. The presets are the app's own.*
 
 ## What it does
 

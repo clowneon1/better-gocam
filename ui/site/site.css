@@ -27,7 +27,7 @@ main>section,.bar,footer{width:min(1240px,100% - 40px);margin-inline:auto}
 .intro p{max-width:46ch;padding-bottom:.5em}
 .finder{position:relative;margin-top:clamp(28px,4vw,52px);isolation:isolate}
 #ambient{position:absolute;inset:-7% -9%;width:118%;height:114%;z-index:-1;filter:blur(80px) saturate(.9);opacity:calc(var(--glow)*1.5);pointer-events:none}
-.pic{border-radius:clamp(18px,2.6vw,34px);overflow:hidden;position:relative;aspect-ratio:16/9;background:#4a4038;box-shadow:0 34px 80px -30px rgb(0 0 0/.55)}
+.pic{border-radius:clamp(18px,2.6vw,34px);overflow:hidden;position:relative;aspect-ratio:16/9;background:linear-gradient(#5d7c9c,#e0a07c 52%,#1f3d48 53%);box-shadow:0 34px 80px -30px rgb(0 0 0/.55)}
 #scene{width:100%;height:100%;display:block}
 #cmp{position:absolute;right:18px;top:18px;color:#fff;font-weight:550;font-size:16px;background:rgb(15 18 22/.66);padding:9px 16px;border-radius:13px;touch-action:none;user-select:none}
 #cmp:hover{background:rgb(15 18 22/.86)}
@@ -38,6 +38,8 @@ main>section,.bar,footer{width:min(1240px,100% - 40px);margin-inline:auto}
 .looks b{display:block;font-size:15px;font-weight:600;padding:7px 8px 0;white-space:nowrap}
 .looks button:hover{background:var(--press)}.looks button[aria-pressed=true]{background:var(--blue-soft);box-shadow:inset 0 0 0 2px var(--blue)}
 .more{display:flex;align-items:center;gap:24px;padding:12px 6px 2px}
+.lenses{display:flex;background:var(--raised);border-radius:14px;padding:4px}.lenses button{padding:7px 14px;border-radius:11px;font-weight:600;font-size:16px}
+.lenses button:hover{background:var(--press)}.lenses button[aria-pressed=true]{background:var(--surface);box-shadow:0 1px 4px rgb(0 0 0/.18)}
 .zoom{flex:1;display:grid;grid-template-columns:auto auto 1fr;gap:12px;align-items:center;font-size:16px}
 .zoom span{font-weight:600}.zoom output{font-variant-numeric:tabular-nums;min-width:2.6em}
 #zoom{--b:0%;appearance:none;width:100%;height:28px;background:linear-gradient(90deg,var(--blue) var(--b),var(--press) var(--b)) center/100% 6px no-repeat;border-radius:6px;cursor:pointer}
@@ -85,7 +87,7 @@ footer{margin-top:clamp(88px,12vw,160px);padding:26px 0 44px;border-top:1px soli
   .versus>div{padding:26px 24px 30px}.theirs{border-radius:26px;margin-block:0 12px}.ahead,.fine{padding-left:0}
   .intro,dl,.versus{grid-template-columns:minmax(0,1fr)}
   .bar{gap:16px}.bar nav{display:none}#theme{margin-left:auto}
-  .dock{width:100%;margin-top:14px;border-radius:24px;padding:10px}.looks{grid-auto-columns:122px}.more{gap:14px}
+  .dock{width:100%;margin-top:14px;border-radius:24px;padding:10px}.looks{grid-auto-columns:122px}.more{gap:12px;flex-wrap:wrap}.lenses{width:100%}.lenses button{flex:1;text-align:center;padding:7px 4px;font-size:15px}
   #cmp{right:10px;top:10px;font-size:14px;padding:7px 12px}
   td{width:42%}pre{padding-top:66px;font-size:14px}
 }

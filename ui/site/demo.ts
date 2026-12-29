@@ -1,6 +1,8 @@
 /** The rules behind the demo on the website. The colors come from the app itself: `looks.bin` holds its preset tables. */
 import type { Place } from '../src/view';
 
+/** The four lenses the camera offers as a webcam. */
+export const LENSES = ['Wide', 'SuperView', 'Linear', 'Narrow'];
 export const SIZE = 17;
 const bytes = SIZE ** 3 * 3;
 /** Small numbers in the format graphics cards take, for 0 to 255. */

@@ -270,10 +270,9 @@ test('zooms, moves, turns, mirrors and freezes the picture, and presets keep it'
   await page.getByRole('button', { name: 'Freeze' }).click();
   await expect(page.locator('#pic')).toHaveClass(/still/);
   const shot = () => page.locator('#view').screenshot().then(s => s.toString('base64'));
-  await page.waitForTimeout(300);
-  const one = await shot();
-  await page.waitForTimeout(600);
-  expect(await shot()).toBe(one);
+  let one = '';
+  // Slow computers need a moment to show the last picture. The clock in it never stands still for 600 ms by itself.
+  await expect.poll(async () => { one = await shot(); await page.waitForTimeout(600); return await shot() === one; }, { timeout: 10_000 }).toBe(true);
   await page.getByRole('button', { name: 'Frozen. Click to go on' }).click();
   await expect.poll(shot).not.toBe(one);
   await expect(page.getByText('Hotkeys'), 'only offered by the desktop app').toHaveCount(0);

@@ -171,7 +171,7 @@ Closing the window removes it from memory; the app stays in the tray and other a
 | `crates/sim` | Simulated HERO12 built on `fixtures/hero12`. Run `sim 8080`. Faults: `/sim/fault?hot=1&no_card=1&offline=1&refuse_shutter=1&refuse_webcam=1&reset=1` |
 | `crates/service` | The app without a window: connection, actions, copying, live picture, and the interface on 127.0.0.1 behind a random token |
 | `ui` | Interface, TypeScript. `src/model.ts` has the rules, `src/main.ts` draws. Built into `ui/dist`, which the service embeds |
-| `ui/site` | The website: a page with a demo that uses the app's own drawing code and preset tables (`public/looks.bin`) on a drawn person (`desk.ts`). After changing a preset or filter, run `LOOKS=1 npx playwright test color -g website` in `ui`; a test fails until you do. `npm run site` builds it into `ui/dist-site` |
+| `ui/site` | The website: a page with a demo that uses the app's own drawing code and preset tables (`public/looks.bin`) on the kayak scene from `src/lens.ts`. A drawn person at a desk was tried and the user preferred the kayak. After changing a preset or filter, run `LOOKS=1 npx playwright test color -g website` in `ui`; a test fails until you do. `npm run site` builds it into `ui/dist-site` |
 | `src-tauri` | The desktop window. Opens the service's address and releases the camera on exit |
 
 - Needs `ffmpeg` on PATH to turn recordings into `.mp4` (without it the `.ts` stays), and for the simulated camera and tests. It is **not bundled yet**.

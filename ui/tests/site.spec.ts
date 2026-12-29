@@ -50,9 +50,10 @@ test('the demo zooms and mirrors, by keyboard too', async ({ page }) => {
   await page.keyboard.press('Home');
   await page.getByRole('button', { name: 'Mirror' }).press('Enter');
   await expect(page.getByRole('button', { name: 'Mirror' })).toHaveAttribute('aria-pressed', 'true');
-  // The window is on the left of the picture, so the mirrored one has it on the right.
-  const now = await pixels(page), at = (d: number[], x: number) => d[(8 * 64 + x) * 4 + 2];
-  expect(Math.abs(at(now, 63 - 8) - at(before, 8))).toBeLessThan(25);
+  const now = await pixels(page);
+  let off = 0;
+  for (let y = 0; y < 36; y++) for (let x = 0; x < 64; x++) off += Math.abs(now[(y * 64 + x) * 4] - before[(y * 64 + 63 - x) * 4]);
+  expect(off / (64 * 36), 'left and right changed places').toBeLessThan(6);
 });
 test('the comparison is fair: it names its source, its limits and what GoPro does better', async ({ page }) => {
   const c = page.locator('#compare');
@@ -60,6 +61,14 @@ test('the comparison is fair: it names its source, its limits and what GoPro doe
   await expect(c.getByRole('link', { name: "GoPro's support page" })).toHaveAttribute('href', /^https:\/\/community\.gopro\.com\//);
   await expect(c).toContainText('Both stop at 1080p');
   await expect(c.locator('.ahead')).toContainText('Zoom');
+});
+test('the demo changes the lens', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.getByRole('button', { name: 'Cinematic' })).toHaveAttribute('aria-pressed', 'true');
+  const wide = await pixels(page);
+  await page.getByRole('button', { name: 'Narrow' }).click();
+  await expect(page.getByRole('button', { name: 'Narrow' })).toHaveAttribute('aria-pressed', 'true');
+  expect(await pixels(page)).not.toEqual(wide);
 });
 test('theme choice is remembered', async ({ page }) => {
   const b = page.getByRole('button', { name: /^Theme/ });
