@@ -1,5 +1,5 @@
 import { chromium, expect, test } from '@playwright/test';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -9,16 +9,22 @@ import { github } from './github';
 /** Drives the real desktop window (release build) against the simulated camera. */
 test('desktop window records, remembers choices, stays in the tray and releases the camera on quit', async () => {
   test.skip(process.platform !== 'win32', 'The Mac window cannot be driven this way');
-  test.setTimeout(60_000);
+  // The first start of the window's browser part can take long on a cloud computer.
+  const slow = !!process.env.CI;
+  test.setTimeout(slow ? 240_000 : 60_000);
   const dir = mkdtempSync(join(tmpdir(), 'studio-desktop-')), save = join(dir, 'files'), sim = begin('sim', ['0']), cam = await sim.url, hub = await github();
   const usb = async () => (await fetch(`${cam}/gopro/camera/state`).then(r => r.json())).status['116'];
   const exe = resolve(import.meta.dirname, '../../target/release/better-gocam.exe'), data = join(dir, 'data');
   // Its own ports and name (set by STUDIO_CAMERA), so it can run beside the user's copy.
   const env = { ...process.env, STUDIO_CAMERA: cam, STUDIO_SAVE_DIR: save, STUDIO_DATA_DIR: data, STUDIO_UPDATES: hub.url, STUDIO_PORT: '47712', STUDIO_PREVIEW_PORT: '8656', WEBVIEW2_USER_DATA_FOLDER: join(dir, 'web'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9433' };
-  const attach = async () => {
+  const attach = async (p: ChildProcess) => {
     let browser = null;
-    for (let i = 0; !browser && i < 60; i++) browser = await chromium.connectOverCDP('http://127.0.0.1:9433').catch(() => new Promise<null>(r => setTimeout(() => r(null), 250)));
-    expect(browser, 'the window opened').toBeTruthy();
+    for (const end = Date.now() + (slow ? 90_000 : 15_000); !browser && p.exitCode === null && Date.now() < end;) browser = await chromium.connectOverCDP('http://127.0.0.1:9433').catch(() => new Promise<null>(r => setTimeout(() => r(null), 250)));
+    if (!browser) {
+      const service = await fetch('http://127.0.0.1:47712/').then(r => `answers ${r.status}`, () => 'does not answer');
+      const parts = spawnSync('tasklist', ['/FI', 'IMAGENAME eq msedgewebview2.exe'], { encoding: 'utf8' }).stdout.trim();
+      throw new Error(`The window did not open. App: ${p.exitCode === null ? 'still running' : `ended with ${p.exitCode}`}. Its service ${service}. Browser parts:\n${parts}`);
+    }
     let page = browser!.contexts()[0].pages()[0];
     for (let i = 0; !page && i < 20; i++) { await new Promise(r => setTimeout(r, 250)); page = browser!.contexts()[0].pages()[0]; }
     await expect(page.getByText('HERO12 Black')).toBeVisible();
@@ -29,7 +35,7 @@ test('desktop window records, remembers choices, stays in the tray and releases 
   const press = (k: string) => new Promise(r => spawn('powershell', ['-NoProfile', '-Command', `Add-Type -Namespace W -Name K -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, System.IntPtr e);'; $k = 17,18,16,${k.charCodeAt(0)}; foreach ($x in $k) { [W.K]::keybd_event($x, 0, 0, 0) }; [array]::Reverse($k); foreach ($x in $k) { [W.K]::keybd_event($x, 0, 2, 0) }`]).once('exit', r));
   const noWindow = () => fetch('http://127.0.0.1:9433/json').then(() => false, () => true);
   const launch = async () => {
-    const p = spawn(exe, [], { env }), exited = new Promise<number | null>(r => p.once('exit', r)), page = await attach();
+    const p = spawn(exe, [], { env }), exited = new Promise<number | null>(r => p.once('exit', r)), page = await attach(p);
     // Asks the window to close, as the user would. Never forces it.
     const close = () => spawn('taskkill', ['/PID', String(p.pid)]);
     const quit = async () => { await again('--quit'); expect(await Promise.race([exited, new Promise(r => setTimeout(() => r('still running'), 10_000))])).toBe(0); };
@@ -63,7 +69,7 @@ test('desktop window records, remembers choices, stays in the tray and releases 
     expect((await fetch('http://127.0.0.1:47712/')).status, 'still working').toBe(200);
     // Starting the app again brings the window back, with everything as it was.
     expect(await again()).toBe(0);
-    const page = await attach();
+    const page = await attach(app.p);
     await page.getByRole('button', { name: 'Color', exact: true }).click();
     await expect(page.locator('[data-color="filter"]')).toContainText('Grayscale');
     // Hotkeys work while another window is in front. The test uses Ctrl+Alt+Shift, so it cannot meet the user's own.
