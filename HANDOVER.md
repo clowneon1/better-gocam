@@ -60,7 +60,7 @@ Design: `design/webcam.html`, clickable, with working picture controls on a draw
 2. **Works in OBS with the real camera** (2026-12-29), through our own Windows 11 virtual camera. See "The camera for other apps". Still to do: Zoom, unplugging while OBS is open, and the load comparison with GoPro Webcam.
 3. **Built (2026-12-29):** lens, light flicker, tray icon, automatic reconnect, remembered choices, zoom, position, rotate, mirror, freeze, presets with hotkeys, start with Windows. See "Position and freeze" and "Hotkeys and start with Windows". Still to do: measure the load beside a game.
 4. **Built (2026-12-29):** color, grading wheels and curve, filters, `.cube` files, sharpening, compare, automatic fix, white picker. See "Colors".
-5. Installer, website, README and comparison: done. Still open: the Windows cloud tests (next push shows whether the lighter website demo helped). Mac later.
+5. **Done (2026-12-29):** installer, website with the kayak demo, README, comparison, About page, updater, public repository. Still open: the first release, green cloud builds, Mac.
 
 Targets, not measured: installer under 10 MB, memory under 60 MB with the window closed, under 3% CPU and GPU. Every step needs unit and automated tests, including a load test.
 
@@ -71,16 +71,19 @@ The first run failed on Windows in the browser tests; the one for commit 94384ac
 - **Mac:** the freeze test compared pictures before the last one was shown. It now waits until the picture stands still.
 - **Windows:** two tests in `crates/service/tests/output.rs` ran out of time. That computer has two cores and no graphics card, and the tests ran four 1080p streams at once. They now run one at a time in the cloud and wait longer.
 
-Look at the newest run on GitHub for whether both are green.
+The fixes went out with commit 958875a. Its run (https://github.com/clowneon1/better-gocam/actions/runs/52538674371) had not finished when this was written, so **neither fix is confirmed in the cloud yet**. No Windows run has got past `cargo test` since the browser tests failed there, so those may still be too slow.
 
 ## Status
 
+**In short.** Done: everything in "Plan and design", tested on the simulated camera; the code and website are public. Left: a try on the real camera, then the first release. Nobody can download an installer yet.
+
+- The newest installer is `target/release/bundle/nsis/Better GoCam_0.1.0_x64-setup.exe`, built 2026-12-29 19:41 with About and the updater. The user has not said that they installed it. Ignore `GoPro Studio_0.1.0_x64-setup.exe` beside it; it is an old build.
 - Both tabs are built and pass on the simulated camera. The camera for other apps is installed on this PC and works in OBS 32 with the real HERO12.
 - **The new webcam code has not run on the real camera.** The same commands in the same order did work there from the probe scripts. Check with the real-camera tests below.
 - Recording to the memory card is **blocked on the real camera** (see "Open problem"). Recording to this computer should not be affected, because it never uses the shutter.
 - The live picture stays H.264. The window decodes it with WebCodecs, and FFmpeg is only used to repack a recording as `.mp4`. The camera stops about two seconds after the last viewer (window, recording or other app) leaves. Not confirmed: that a minimized desktop window counts as hidden.
 - The user approved the look of `design/webcam.html`, Rust + Tauri, and releases for **Windows and Mac**.
-- **Public since 2026-12-29**, on the user's word: https://github.com/clowneon1/better-gocam. Licence: MIT.
+- **Public since 2026-12-29**, on the user's word: https://github.com/clowneon1/better-gocam. Licence: MIT. The user was asked to confirm MIT, then said to make it public without naming the licence.
 - The website is live: https://clowneon1.github.io/better-gocam/. A push that changes `ui` publishes it again.
 
 How the tabs work (`crates/service/src/engine.rs`):
@@ -89,6 +92,17 @@ How the tabs work (`crates/service/src/engine.rs`):
 - The webcam needs USB control off, camera settings need it on. Changing light flicker leaves webcam mode for a moment, sets it, and returns.
 - Tabs are locked while recording. If the camera is already recording when the app connects, the app opens on Recording and does not interrupt it.
 - Recording here (`saver.rs`) writes the stream untouched to `GoCam DATE TIME.ts`, then repacks it as `.mp4`. The `.ts` survives a crash and is kept if repacking fails. Unplugging the camera or closing the app saves what was recorded.
+
+### Known problems
+
+- Recording to the memory card fails on the real camera; see the next section.
+- `ffmpeg` is not bundled. Without it on PATH, recordings to this computer stay `.ts`.
+- The installer is unsigned, so Windows warns.
+- An app that opens the camera while the picture is frozen gets one current picture first.
+- Added filters cannot be removed in the app.
+- On this PC the window decodes the real stream in software, because the graphics card refuses it there. The picture for other apps does use the card.
+- The load has never been compared with GoPro Webcam, so "equal or lower" is a goal, not a result.
+- Never tried: a real update, the installer's request to a running copy to close, uninstalling, Zoom, Meet and Teams, hotkeys inside a full-screen game, start with Windows.
 
 ### Open problem: the camera refuses to record
 
@@ -113,6 +127,7 @@ Check afterwards with `cargo test -p camera --test real -- --ignored --test-thre
 | Colors, grading, filters, sharpening, in the window and for other apps | **Not tried** | Yes |
 | Remembered choices, Linear at start, graphics card switch, tray | Not tried | Yes |
 | Zoom, position, rotate, mirror, freeze, own presets, hotkeys | **Not tried** | Yes |
+| About and updates, up to starting the installer | Needs no camera | Yes, with a local server in place of GitHub |
 | Record to the card, stop, highlight, photo, copy to the PC | **No, camera refuses** | Yes |
 | Live picture while recording | **Unknown** | Assumed |
 | Set the clock | Not tried, needs the user's OK | Yes |
@@ -230,7 +245,7 @@ Everything here, this file and the full history included, can be read by anyone.
 ## Releasing
 
 - **Windows:** the installer builds. It is unsigned, so Windows will warn; a code signing certificate fixes that.
-- **Mac:** the code avoids Windows-only parts and `Info.plist` has the local network permission, but **it has never been built or run on a Mac**. It needs a Mac, or `.github/workflows/build.yml` on GitHub (never run). Giving it to others needs a paid Apple Developer account for signing and notarization.
+- **Mac:** the first cloud run built and tested it on a Mac, installer included. Nobody has used it on one, and there is no camera for other apps there. Giving it to others needs a paid Apple Developer account for signing and notarization.
 - Bundle an LGPL FFmpeg build for each system.
 - The name is in `src-tauri/tauri.conf.json`, `ui/index.html`, `ui/site/index.html` and `README.md`; the default save folder is set in `crates/service`.
 
@@ -401,11 +416,12 @@ Update: the HERO12 option values are now in `fixtures/hero12/settings.json`, cop
 
 ## Next steps
 
-1. The user installs the newest installer and tries it on the real camera, in the window and in OBS: presets, colors, zoom, rotate, mirror, freeze, hotkeys, start with Windows. Then check in OBS: close and reopen the app, unplug, two apps at once, Zoom, uninstall removes the camera.
+1. Check the cloud run named under "Cloud builds" and fix what is still red.
+2. The user installs the newest installer and tries it on the real camera, in the window and in OBS: presets, colors, zoom, rotate, mirror, freeze, hotkeys, start with Windows. Then check in OBS: close and reopen the app, unplug, two apps at once, Zoom, uninstall removes the camera.
    Then measure CPU, GPU and memory of all processes against GoPro Webcam (installed on this PC) with the same camera and OBS. Count `svchost` (FrameServer) and the WebView2 helpers too. Run the real-camera tests with the user's OK.
-2. With the user's OK, run the real-camera tests, and record a short clip to this computer.
-3. Solve the open problem above with the user, then check memory card recording.
-4. Make the first release (see "Make a release") once the user has tried the app on the real camera, and link `releases/latest/download/better-gocam-setup.exe` from the website ("Get it") and README. Then make a small second one, and update to it from inside the app to prove that updating works.
+3. With the user's OK, run the real-camera tests, and record a short clip to this computer.
+4. Solve the open problem above with the user, then check memory card recording. This need not hold up the first release.
+5. Make the first release, `v0.1.0` (see "Make a release"), once the user is happy with step 2, and link `releases/latest/download/better-gocam-setup.exe` from the website ("Get it") and README. Then make a small 0.1.1 and update to it from inside the app to prove that updating works.
 
 ## Open questions, to be answered on the real camera
 
