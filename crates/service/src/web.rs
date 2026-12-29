@@ -38,6 +38,7 @@ pub fn router(engine: Arc<Engine>, token: String, port: u16) -> Router {
         .route("/look/delete", post(|State(e): E, Json(b): Json<Named>| async move { e.delete_preset(&b.name); done(Ok(())) }))
         .route("/look/try", post(try_look))
         .route("/look/filter", post(|State(e): E, Json(b): Json<Cube>| async move { done(e.add_filter(&b.name, &b.text)) }).layer(DefaultBodyLimit::max(80 << 20)))
+        .route("/look/filter/delete", post(|State(e): E, Json(b): Json<Named>| async move { done(e.remove_filter(&b.name)) }))
         .route("/setting", post(setting))
         .route("/preset", post(|State(e): E, Json(b): Json<Id>| async move { done(e.load_preset(b.id).await) }))
         .route("/record", post(|State(e): E| async move { done(e.record().await) }))

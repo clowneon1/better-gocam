@@ -170,7 +170,7 @@ input.tint::-webkit-slider-runnable-track{background:linear-gradient(90deg,#3fb5
 .look canvas{display:block;width:100%;aspect-ratio:16/9;border-radius:12px;background:var(--press)}
 .look b{display:block;font-weight:600;font-size:13.5px;padding:7px 7px 0}
 .look:hover{background:var(--press)}.look[aria-pressed=true]{background:var(--blue-soft);box-shadow:inset 0 0 0 2px var(--blue)}
-.mine{position:relative;min-width:0}.mine .look{width:100%}.mine b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mine{position:relative;min-width:0}.mine .look,.mine .lens{width:100%}.mine b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bin{position:absolute;right:9px;top:9px;width:28px;height:28px;border-radius:9px;background:rgb(15 18 22/.62);color:#fff;text-align:center;font-size:17px;line-height:1;opacity:0}
 .mine:hover .bin,.bin:focus-visible{opacity:1}.bin:hover{background:rgb(15 18 22/.9)}
 .naming{display:flex;gap:8px;margin-top:10px}.naming input{flex:1;min-width:0;border:0;border-radius:13px;padding:0 14px;background:var(--raised)}.naming .soft{height:44px}

@@ -48,6 +48,10 @@ impl Store {
         let dir = self.filters().filter(|_| self.list().iter().any(|n| n == name)).ok_or("That filter is no longer there.")?;
         parse_cube(&fs::read_to_string(dir.join(format!("{name}.cube"))).map_err(|_| "The filter file could not be read.")?)
     }
+    pub fn remove(&self, name: &str) -> Result<(), String> {
+        let dir = self.filters().filter(|_| self.list().iter().any(|n| n == name)).ok_or("That filter is no longer there.")?;
+        fs::remove_file(dir.join(format!("{name}.cube"))).map_err(|e| format!("The filter could not be deleted: {e}"))
+    }
     /// Checks a filter file and keeps a copy. Gives the name it got.
     pub fn add(&self, file: &str, text: &str) -> Result<String, String> {
         parse_cube(text)?;
@@ -103,6 +107,10 @@ mod tests {
         assert!(s.add("x.cube", "nonsense").is_err() && s.list().len() == 3);
         fs::write(d.path().join("secret.cube"), CUBE).unwrap();
         assert!(s.open("../../secret").is_err());
+        assert!(s.remove("../../secret").is_err() && d.path().join("secret.cube").exists(), "nothing outside the folder is deleted");
+        s.remove("My look").unwrap();
+        assert_eq!(s.list(), ["My filter", "My look 2"]);
+        assert!(s.remove("My look").unwrap_err().contains("no longer there"));
         assert!(Store::new(None).add("a", CUBE).is_err());
     }
 }

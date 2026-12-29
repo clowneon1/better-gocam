@@ -270,6 +270,19 @@ impl Engine {
         self.edit(|s| s.filters = self.store.list());
         self.set_look(Look { filter: format!("file:{name}"), mix: 1., ..self.snapshot().look })
     }
+    /// Deletes a filter the user added. The picture and the presets that used it go on without a filter.
+    pub fn remove_filter(&self, name: &str) -> Res<()> {
+        self.store.remove(name)?;
+        *self.own.lock().unwrap() = None; // another file may get this name later
+        let (gone, list) = (format!("file:{name}"), self.store.list());
+        self.edit(|s| {
+            s.filters = list;
+            for p in &mut s.own_presets { if p.look.filter == gone { p.look.filter = "none".into(); } }
+        });
+        let look = self.snapshot().look;
+        if look.filter == gone { self.set_look(Look { filter: "none".into(), ..look })?; }
+        Ok(())
+    }
     pub fn snapshot(&self) -> Snapshot { self.snap.borrow().clone() }
     pub fn watch(&self) -> watch::Receiver<Snapshot> { self.snap.subscribe() }
     pub(crate) fn edit(&self, f: impl FnOnce(&mut Snapshot)) {

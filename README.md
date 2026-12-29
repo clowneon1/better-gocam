@@ -13,7 +13,7 @@
 - **Framing:** four lenses, zoom, move, straighten, rotate and mirror.
 - **Freeze:** the picture stands still while you step away. Hotkeys for this and for your presets work in every app.
 - **Tray:** close the window and other apps keep the picture. It can start with Windows.
-- **Recording tab:** save the 1080p picture and sound to your computer (as `.mp4` when FFmpeg is installed, otherwise `.ts`), or record up to 5.3K on the camera's card and copy the file over.
+- **Recording tab:** save the 1080p picture and sound to your computer as `.mp4`, or record up to 5.3K on the camera's card and copy the file over.
 - **Light:** nothing extra runs while the colors and position are unchanged. "Use graphics card" can be switched off.
 
 ## What works today
@@ -51,7 +51,7 @@ Source: [GoPro's support page](https://community.gopro.com/s/article/GoPro-Webca
 
 ## Build it
 
-You need [Rust](https://rustup.rs), [Node](https://nodejs.org) 22 or newer, and [FFmpeg](https://ffmpeg.org) on your PATH. On Windows, also install the Visual Studio C++ build tools.
+You need [Rust](https://rustup.rs) and [Node](https://nodejs.org) 22 or newer. The tests and the simulated camera also need [FFmpeg](https://ffmpeg.org) on your PATH; the app itself does not. On Windows, also install the Visual Studio C++ build tools.
 
 ```sh
 cd ui

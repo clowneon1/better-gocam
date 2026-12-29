@@ -272,6 +272,26 @@ async fn adds_the_users_own_filter() {
     assert_eq!(b.run.engine.snapshot().look.filter, "none", "a removed file does not stop the app");
 }
 
+#[tokio::test]
+async fn deletes_an_added_filter_and_frees_its_name() {
+    let a = App::new(false).await;
+    let cube = |v: &str| "LUT_3D_SIZE 2\n".to_string() + &format!("{v} {v} {v}\n").repeat(8);
+    let add = |v: &'static str| a.post("look/filter", serde_json::json!({"name": "Mine.cube", "text": cube(v)}));
+    assert_eq!(add("0").await.0, 200);
+    a.post("look/save", serde_json::json!({"name": "Dark"})).await;
+    let (code, why) = a.post("look/filter/delete", serde_json::json!({"name": "../settings"})).await;
+    assert!(code == 409 && why.contains("no longer there"), "{why}");
+    assert_eq!(a.post("look/filter/delete", serde_json::json!({"name": "Mine"})).await.0, 200);
+    let s = a.run.engine.snapshot();
+    assert_eq!((s.look.filter.as_str(), s.filters.len(), s.own_presets[0].look.filter.as_str()), ("none", 0, "none"));
+    assert!(a.run.engine.grade().is_none(), "the picture is plain again");
+    assert_eq!(a.post("look/use", serde_json::json!({"name": "Dark"})).await.0, 200);
+    assert_eq!(a.post("look/filter/delete", serde_json::json!({"name": "Mine"})).await.0, 409, "already gone");
+    // Another file under the same name must not bring back the old colors.
+    assert_eq!(add("1").await.0, 200);
+    assert!(a.run.engine.grade().unwrap().table.at([0., 0., 0.])[0] > 0.9);
+}
+
 /// Kind and length in seconds of everything inside a video file.
 fn inside(f: &std::path::Path) -> (Vec<String>, f64) {
     let o = std::process::Command::new("ffprobe").args(["-v", "error", "-show_entries", "stream=codec_name:format=duration", "-of", "json"]).arg(f).output().unwrap();

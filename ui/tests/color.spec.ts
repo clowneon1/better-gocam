@@ -83,8 +83,45 @@ test('adds a filter file, and explains a broken one', async ({ app: { page, dir 
   await page.getByRole('button', { name: 'OK' }).click();
   await page.locator('input[type=file]').setInputFiles(good);
   await expect(tile(page, 'filter')).toContainText('My mono');
-  await expect(page.locator('.filters').getByRole('button', { name: 'My mono' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.filters').getByRole('button', { name: 'My mono', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => colorful(page)).toBeLessThan(2);
+});
+
+test('deletes an added filter after asking, also when a preset uses it', async ({ app: { page, dir } }) => {
+  await live(page);
+  await part(page, 'Color');
+  await tile(page, 'filter').click();
+  const mono = join(dir, 'My mono.cube'), mine = page.locator('.filters').getByRole('button', { name: 'My mono', exact: true });
+  const cube = (light: number) => 'LUT_3D_SIZE 2\n' + Array(8).fill(`${light} ${light} ${light}\n`).join('');
+  writeFileSync(mono, cube(.5));
+  await page.locator('input[type=file]').setInputFiles(mono);
+  await expect(mine).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => colorful(page)).toBeLessThan(2);
+  await page.getByRole('button', { name: 'Save current as preset' }).click();
+  await page.getByLabel('Name of the preset').fill('With mono');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('[data-own]')).toHaveCount(1);
+  if (!await mine.isVisible()) await tile(page, 'filter').click();
+  await mine.hover();
+  await page.getByRole('button', { name: 'Delete My mono' }).click();
+  await expect(page.locator('#toast')).toContainText('One of your presets uses it');
+  await page.getByRole('button', { name: 'Keep' }).click();
+  await expect(mine).toHaveAttribute('aria-pressed', 'true');
+  await mine.hover();
+  await page.getByRole('button', { name: 'Delete My mono' }).click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(mine).toHaveCount(0);
+  await expect(tile(page, 'filter')).toContainText('None');
+  await expect.poll(() => colorful(page)).toBeGreaterThan(20);
+  await page.locator('[data-own]').click(); // still works, without the filter
+  await expect(page.locator('[data-own]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await page.reload();
+  await live(page);
+  await part(page, 'Color');
+  await tile(page, 'filter').click();
+  await expect(page.locator('.filters')).toBeVisible();
+  await expect(mine).toHaveCount(0);
 });
 
 test('grading wheels and curve work with mouse and keyboard', async ({ app: { page } }) => {

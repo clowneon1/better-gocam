@@ -3,6 +3,7 @@
 
 mod copy;
 mod engine;
+mod mp4;
 #[cfg(windows)]
 mod output;
 mod preview;

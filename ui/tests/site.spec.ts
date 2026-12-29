@@ -9,6 +9,8 @@ test.beforeAll(async () => {
   url = `http://127.0.0.1:${typeof a === 'object' ? a!.port : a}/`;
 });
 test.afterAll(() => server.close());
+// The demo moves all the time, which leaves a computer without a graphics card no time for anything else.
+test.use({ contextOptions: { reducedMotion: 'reduce' } });
 let errors: string[];
 test.beforeEach(async ({ page }) => {
   errors = [];
@@ -26,8 +28,17 @@ const pixels = (page: Page) => page.locator('#scene').evaluate(async (c: HTMLCan
   return new Promise<number[]>(ok => { z.dispatchEvent(new Event('input')); requestAnimationFrame(() => { o.drawImage(c, 0, 0, 64, 36); ok([...o.getImageData(0, 0, 64, 36).data]); }); });
 });
 const colorful = (d: number[]) => { let s = 0; for (let i = 0; i < d.length; i += 4) s += Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]); return s / (d.length / 4); };
+test('the lake moves, and stands still for people who ask for less motion', async ({ page }) => {
+  const now = () => page.locator('#ambient').evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  await expect(page.getByRole('button', { name: 'Cinematic' })).toHaveAttribute('aria-pressed', 'true');
+  await page.waitForTimeout(300);
+  const before = await now();
+  await page.waitForTimeout(500);
+  expect(await now()).toBe(before);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect.poll(now).not.toBe(before);
+});
 test('the demo shows the presets on the picture', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page.locator('#looks button')).toHaveCount(12);
   await expect(page.getByRole('button', { name: 'Cinematic' })).toHaveAttribute('aria-pressed', 'true');
   expect(colorful(await pixels(page))).toBeGreaterThan(10);
@@ -40,7 +51,6 @@ test('the demo shows the presets on the picture', async ({ page }) => {
   await expect.poll(async () => colorful(await pixels(page))).toBeLessThan(2);
 });
 test('the demo zooms and mirrors, by keyboard too', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page.getByRole('button', { name: 'Cinematic' })).toHaveAttribute('aria-pressed', 'true');
   const before = await pixels(page);
   await page.getByRole('slider', { name: 'Zoom' }).focus();
@@ -63,7 +73,6 @@ test('the comparison is fair: it names its source, its limits and what GoPro doe
   await expect(c.locator('.ahead')).toContainText('Zoom');
 });
 test('the demo changes the lens', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page.getByRole('button', { name: 'Cinematic' })).toHaveAttribute('aria-pressed', 'true');
   const wide = await pixels(page);
   await page.getByRole('button', { name: 'Narrow' }).click();

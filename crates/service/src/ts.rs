@@ -1,20 +1,25 @@
-//! Takes the H.264 pictures out of the camera's stream, without touching their content.
+//! Takes the H.264 pictures, or the sound, out of the camera's stream without touching their content.
 
 use bytes::Bytes;
 
-/// One complete compressed picture.
+/// One complete compressed picture, or some sound.
 #[derive(Debug, PartialEq)]
 pub struct Frame {
     /// A picture that can be shown without the ones before it.
     pub key: bool,
     pub micros: i64,
+    /// When to show it and when to decode it, in the stream's own clock (90 kHz).
+    pub pts: i64,
+    pub dts: i64,
     pub data: Bytes,
 }
 
 /// Reads MPEG-TS packets. After a lost packet it waits for the next key picture, so damage is never shown.
 #[derive(Default)]
-pub struct Demux { rest: Vec<u8>, pid: Option<u16>, count: Option<u8>, open: Option<Vec<u8>>, synced: bool }
+pub struct Demux { rest: Vec<u8>, pid: Option<u16>, count: Option<u8>, open: Option<Vec<u8>>, synced: bool, sound: bool }
 impl Demux {
+    /// Takes out the sound instead of the pictures.
+    pub fn sound() -> Self { Self { sound: true, ..Default::default() } }
     pub fn push(&mut self, data: &[u8]) -> Vec<Frame> {
         let mut out = vec![];
         if self.rest.is_empty() && data.len() % 188 == 0 {
@@ -37,7 +42,7 @@ impl Demux {
         let from = 4 + if extra { 1 + p[4] as usize } else { 0 };
         if !has_data || from >= 188 { return; }
         let d = &p[from..];
-        if start && d.len() > 8 && d[..3] == [0, 0, 1] && d[3] >> 4 == 0xE && self.pid.is_none() { self.pid = Some(pid); }
+        if start && d.len() > 8 && d[..3] == [0, 0, 1] && (if self.sound { d[3] >> 5 == 6 } else { d[3] >> 4 == 0xE }) && self.pid.is_none() { self.pid = Some(pid); }
         if self.pid != Some(pid) { return; }
         let n = p[3] & 15;
         if self.count.replace(n).is_some_and(|c| (c + 1) & 15 != n) { self.lost(); }
@@ -56,10 +61,12 @@ impl Demux {
         if p.len() < 14 || p[..3] != [0, 0, 1] || p[7] & 0x80 == 0 { return; }
         let Some(data) = p.get(9 + p[8] as usize..).filter(|d| !d.is_empty()) else { return };
         let t = |i: usize| p[i] as i64;
-        let pts = (t(9) >> 1 & 7) << 30 | t(10) << 22 | (t(11) >> 1) << 15 | t(12) << 7 | t(13) >> 1;
-        let key = is_key(data);
+        let time = |i: usize| (t(i) >> 1 & 7) << 30 | t(i + 1) << 22 | (t(i + 2) >> 1) << 15 | t(i + 3) << 7 | t(i + 4) >> 1;
+        let pts = time(9);
+        let dts = if p[7] & 0x40 != 0 && p.len() > 18 { time(14) } else { pts };
+        let key = self.sound || is_key(data);
         self.synced |= key;
-        if self.synced { out.push(Frame { key, micros: pts * 100 / 9, data: Bytes::copy_from_slice(data) }); }
+        if self.synced { out.push(Frame { key, micros: pts * 100 / 9, pts, dts, data: Bytes::copy_from_slice(data) }); }
     }
 }
 /// Looks for the first picture part, which comes after a few short headers.

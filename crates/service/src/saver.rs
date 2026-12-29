@@ -42,6 +42,12 @@ impl Saver {
 /// Moves the same picture and sound into an .mp4. Keeps the .ts if that does not work.
 async fn repack(ts: &Path) -> Option<PathBuf> {
     let mp4 = free_name(ts.parent()?, &ts.with_extension("mp4").file_name()?.to_string_lossy());
+    let (from, to) = (ts.to_path_buf(), mp4.clone());
+    match tokio::task::spawn_blocking(move || crate::mp4::repack(&from, &to)).await {
+        Ok(Ok(())) => { let _ = tokio::fs::remove_file(ts).await; return Some(mp4); }
+        r => { eprintln!("could not make the .mp4: {r:?}"); let _ = tokio::fs::remove_file(&mp4).await; }
+    }
+    // A stream our own code does not understand: FFmpeg may, if this computer has it.
     let mut cmd = tokio::process::Command::new(ffmpeg());
     cmd.args(["-loglevel", "error", "-n", "-i"]).arg(ts).args(["-map", "0:v:0", "-map", "0:a:0?", "-c", "copy", "-movflags", "+faststart"]).arg(&mp4)
         .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true);

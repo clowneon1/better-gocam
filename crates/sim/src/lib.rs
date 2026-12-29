@@ -37,6 +37,11 @@ pub struct Faults {
     pub refuse_webcam: bool,
 }
 
+/// The running picture. Ending it closes FFmpeg's output too: FFmpeg can be a launcher (Chocolatey), and killing that
+/// leaves the real program sending.
+struct Video { _ffmpeg: tokio::process::Child, sender: tokio::task::AbortHandle }
+impl Drop for Video { fn drop(&mut self) { self.sender.abort() } }
+
 pub struct Inner {
     pub state: Value,
     pub presets: Value,
@@ -52,7 +57,7 @@ pub struct Inner {
     next: u32,
     /// The running webcam: size and lens.
     pub webcam: Option<(i64, i64)>,
-    preview: Option<tokio::process::Child>,
+    preview: Option<Video>,
 }
 impl Inner {
     fn new() -> Self {
@@ -303,12 +308,12 @@ fn send_video(c: &Shared, peer: SocketAddr, q: &HashMap<String, String>, size: &
     let Ok(mut child) = cmd.spawn() else { return StatusCode::INTERNAL_SERVER_ERROR.into_response() };
     // The packets go through this process, so FFmpeg stops with it even if it is killed.
     let mut video = child.stdout.take().unwrap();
-    tokio::spawn(async move {
+    let sender = tokio::spawn(async move {
         use tokio::io::AsyncReadExt;
         let Ok(s) = tokio::net::UdpSocket::bind("0.0.0.0:0").await else { return };
         let mut packet = [0u8; 1316];
         while video.read_exact(&mut packet).await.is_ok() { let _ = s.send_to(&packet, (peer.ip(), port)).await; }
-    });
-    c.lock().unwrap().preview = Some(child);
+    }).abort_handle();
+    c.lock().unwrap().preview = Some(Video { _ffmpeg: child, sender });
     ok()
 }

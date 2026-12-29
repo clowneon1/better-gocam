@@ -16,7 +16,7 @@ const { esc } = m;
 const dark = matchMedia('(prefers-color-scheme:dark)');
 let s: m.Snapshot | null = null;
 const ui = {
-  open: null as number | string | null, part: 'Picture' as L.Part, picking: false, naming: false, bin: '', original: false, can: null as number[] | null, asking: false, pending: false, error: '', marks: 0, panel: localStorage.getItem('panel') !== 'off', shape: 16 / 9, picture: false, seen: '',
+  open: null as number | string | null, part: 'Picture' as L.Part, picking: false, naming: false, bin: '', drop: '', original: false, can: null as number[] | null, asking: false, pending: false, error: '', marks: 0, panel: localStorage.getItem('panel') !== 'off', shape: 16 / 9, picture: false, seen: '',
   theme: (localStorage.getItem('theme') ?? 'system') as m.Theme, last: {} as Partial<Record<m.Group, number>>,
 };
 
@@ -129,6 +129,7 @@ function toast(s: m.Snapshot): string {
   const b = (act: string, text: string) => `<button class="soft" data-do="${act}">${text}</button>`;
   if (ui.picking) return box('Click something white or grey in the picture', '', b('unpick', 'Cancel'));
   if (ui.bin) return box(`Delete ${esc(ui.bin)}?`, '<br>This preset cannot be brought back.', b('bin', 'Delete') + b('keep', 'Keep'));
+  if (ui.drop) { const n = s.ownPresets.filter(p => p.look.filter === `file:${ui.drop}`).length; return box(`Delete the filter ${esc(ui.drop)}?`, `<br>${n ? `${n === 1 ? 'One of your presets uses' : `${n} of your presets use`} it and will go on without a filter.` : 'You can add the file again later.'}`, b('drop', 'Delete') + b('keep', 'Keep')); }
   if (ui.error) return box(esc(ui.error), '', b('ok', 'OK'), true);
   const cam = m.isCam(s);
   if (s.mode === 'webcam' && s.outputError && s.outputError !== ui.seen) return box('Other apps cannot use this camera', `<br>${esc(s.outputError)}`, b('seen', 'OK'), true);
@@ -241,7 +242,8 @@ const actions: Record<string, () => void> = {
   white: () => { ui.picking = true; void open(null); },
   name: () => { ui.naming = true; render(); $<HTMLInputElement>('.naming input').focus(); },
   bin: () => { const name = ui.bin; ui.bin = ''; run('look/delete', { name }); },
-  keep: () => { ui.bin = ''; render(); },
+  drop: () => { const name = ui.drop; ui.drop = ''; run('look/filter/delete', { name }); },
+  keep: () => { ui.bin = ui.drop = ''; render(); },
   unpick: () => { ui.picking = false; render(); },
   quarter: () => setView({ ...view, turn: (view.turn + 1) % 4 }),
   mirror: () => setView({ ...view, mirror: !view.mirror }),
@@ -264,7 +266,8 @@ document.addEventListener('click', e => {
   if (!b) { if (ui.open !== null && !t.closest('.pop')) void open(null); return; }
   const d = b.dataset;
   if (d.part) { ui.part = d.part as L.Part; return void open(null); }
-  if (d.bin) { ui.bin = d.bin; return render(); }
+  if (d.bin) { ui.bin = d.bin; ui.drop = ''; return render(); }
+  if (d.drop) { ui.drop = d.drop; ui.bin = ''; return render(); }
   if (d.own) return run('look/use', { name: d.own });
   if (d.look) return setLook(L.preset(look, d.look));
   if (d.color) return void open(ui.open === d.color ? null : d.color);

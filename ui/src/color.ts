@@ -13,10 +13,11 @@ export const own = (list: Own[], naming: boolean, keys: boolean) => `${list.leng
 export const presets = () => `<div class="looks">${L.PRESETS.map(([id, n]) => `<button class="look" data-look="${id}"><canvas width="160" height="90"></canvas><b>${n}</b></button>`).join('')}</div>`;
 export function pop(id: string, own: string[]): string {
   const ctl = (kind: string, h: string) => `<div class="ctl ${kind}">${h}</div>`;
+  const one = (f: string, n: string) => `<button class="lens" data-filter="${esc(f)}"><canvas width="160" height="90"></canvas><span>${esc(n)}</span></button>`;
   const body = id === 'light' ? ctl('wide', slide('exp', 'Exposure') + slide('con', 'Contrast') + slide('hi', 'Highlights') + slide('sh', 'Shadows') + act('auto', 'Fix automatically'))
     : id === 'warm' ? ctl('wide', slide('warm', 'Warmth', -1, 'tone') + slide('tint', 'Tint', -1, 'tint') + act('white', 'Click something white'))
     : id === 'sat' ? ctl('', slide('sat', 'Saturation')) : id === 'sharp' ? ctl('', slide('sharp', 'Sharpness', 0))
-    : id === 'filter' ? `<div class="filters">${[...L.FILTERS, ...own.map(n => [`file:${n}`, n])].map(([f, n]) => `<button class="lens" data-filter="${esc(f)}"><canvas width="160" height="90"></canvas><span>${esc(n)}</span></button>`).join('')}</div>
+    : id === 'filter' ? `<div class="filters">${L.FILTERS.map(([f, n]) => one(f, n)).join('')}${own.map(n => `<div class="mine">${one(`file:${n}`, n)}<button class="bin" data-drop="${esc(n)}" aria-label="Delete ${esc(n)}" title="Delete">&times;</button></div>`).join('')}</div>
       <div class="under">${slide('mix', 'Strength', 0)}<label class="act file"><input type="file" accept=".cube" data-do="cube">Add a filter file (.cube)</label></div>`
     : id === 'curve' ? ctl('beside', '<svg class="curve" viewBox="0 0 300 200" role="img" aria-label="Brightness curve"></svg><div class="col">' + ['Dark parts', 'Middle', 'Bright parts'].map((n, i) => slide(`c${i}`, n, 0)).join('') + act('reset-curve', 'Reset') + '</div>')
     : ctl('beside', `<div class="wheel" data-w="${id[1]}" tabindex="0" role="slider" aria-label="${NAMES[id]} color" aria-valuemin="0" aria-valuemax="100"><i></i></div><div class="col">${slide(`l${id[1]}`, 'Brightness')}${act('reset-wheel', 'Reset')}</div>`);
