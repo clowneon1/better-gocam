@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GoPro Studio: run your camera from your computer</title>
+<meta name="description" content="A free, open source desktop app that controls a GoPro HERO12 Black over USB. Change every recording setting, see the picture live, and get the original file on your computer.">
+<meta property="og:title" content="GoPro Studio"><meta property="og:description" content="Run your camera from your computer. Free and open source.">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <a class="name" href="#main">GoPro Studio</a>
+  <nav aria-label="Page"><a href="#how">How 4K works</a><a href="#status">What works</a><a href="#get">Get it</a></nav>
+  <button id="theme" type="button"></button>
+  <a class="btn" href="https://github.com/clowneon1/gopro-studio">GitHub</a>
+</header>
+<main id="main">
+  <section class="hero">
+    <div class="intro">
+      <h1>Run your GoPro from your computer</h1>
+      <p>Plug in a HERO12 Black. See the picture live, change every recording setting, press record, and the original file lands on your computer. Free and open source. It runs on Windows, and a Mac version is on the way.</p>
+    </div>
+    <div class="finder" id="finder">
+      <canvas id="ambient" width="64" height="36" aria-hidden="true"></canvas>
+      <div class="pic"><canvas id="scene" width="960" height="540" role="img" aria-label="Sample scene: the view from a kayak on a mountain lake"></canvas><p id="say" role="status"></p></div>
+      <div class="dock" id="dock" role="group" aria-label="Try the controls"></div>
+    </div>
+    <p class="try">Try it here. The kayak is a drawn sample, not camera footage. In the app, this is your own live picture.</p>
+  </section>
+
+  <section class="how" id="how">
+    <div>
+      <h2>How you get 4K over USB</h2>
+      <p>The live picture a HERO12 sends over USB stops at 1080p. That is the camera's limit, so no app can stream 4K from it.</p>
+      <p>Recording is different. The camera saves full quality to its own memory card, up to 5.3K. The app starts and stops it, then copies the original file over the cable.</p>
+      <p>You frame the shot in 1080p and keep the 4K or 5.3K original.</p>
+    </div>
+    <figure>
+      <div class="f53"><span>5.3K, recorded</span><div class="f4"><span>4K, recorded</span><div class="f1"><span>1080p, live</span></div></div></div>
+      <figcaption>Frame sizes to scale.</figcaption>
+    </figure>
+  </section>
+
+  <section id="status">
+    <h2>What works today</h2>
+    <p class="lead">This is an early version. We only say "real camera" when we have seen it happen on one.</p>
+    <table>
+      <thead><tr><th scope="col">Feature</th><th scope="col">Tested on</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Connect by itself over USB</th><td data-s="real">Real camera</td></tr>
+        <tr><th scope="row">Live picture, 1080p at 25 fps</th><td data-s="real">Real camera</td></tr>
+        <tr><th scope="row">Settings and presets, with choices that don't fit dimmed</th><td data-s="real">Real camera</td></tr>
+        <tr><th scope="row">Record video, take photos, mark highlights</th><td data-s="sim">Simulated camera only</td></tr>
+        <tr><th scope="row">Copy the original file to your computer</th><td data-s="sim">Simulated camera only</td></tr>
+        <tr><th scope="row">Mac version</th><td data-s="no">Not tested yet</td></tr>
+        <tr><th scope="row">Webcam for Zoom, Meet and OBS</th><td data-s="no">Planned</td></tr>
+        <tr><th scope="row">Browse files on the camera</th><td data-s="no">Planned</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="care">
+    <h2>Careful with your camera</h2>
+    <dl>
+      <div><dt>It can't touch the firmware</dt><dd>The app can only send commands on a fixed list. Firmware updates aren't on it, and a test checks that.</dd></div>
+      <div><dt>It never deletes your files</dt><dd>There is no delete feature. Copying leaves the original on the card.</dd></div>
+      <div><dt>It stays on your computer</dt><dd>No account and no uploads. The app talks to your camera and nothing else.</dd></div>
+      <div><dt>It uses GoPro's published controls</dt><dd>Everything goes through the official Open GoPro interface. No GoPro code is copied or changed.</dd></div>
+    </dl>
+  </section>
+
+  <section id="get">
+    <h2>Get it</h2>
+    <p class="lead">There is no ready-made download yet. You can build it from the source.</p>
+    <p>You need Rust, Node 22 or newer, and FFmpeg. On Windows, also install the Visual Studio C++ build tools.</p>
+    <div class="code"><pre id="cmd">git clone https://github.com/clowneon1/gopro-studio
+cd gopro-studio/ui
+npm ci
+npm run build
+npm run tauri -- build</pre><button id="copy" type="button">Copy</button></div>
+    <p>No camera at hand? A simulated HERO12 is included, so you can still run the app and work on it. <a href="https://github.com/clowneon1/gopro-studio#readme">Read the guide on GitHub</a>.</p>
+  </section>
+</main>
+<footer><p>Independent project, not made or endorsed by GoPro. GoPro and HERO are trademarks of GoPro, Inc.</p><p>MIT licence</p></footer>
+<script type="module" src="./site.ts"></script>
+</body>
+</html>

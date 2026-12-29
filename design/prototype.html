@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GoPro Studio design prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;
+  --bg:#e9ebee;--surface:#ffffff;--raised:#eff1f4;--press:#e1e4e9;--text:#17191c;--soft:#565c65;
+  --edge:rgb(20 25 35/.1);--blue:#1a5fd0;--on-blue:#fff;--blue-soft:#e2ecfc;--red:#d42a20;--glow:.42;
+  --lift:0 1px 2px rgb(25 35 55/.08),0 14px 34px -10px rgb(25 35 55/.22)}
+:root[data-theme=dark]{color-scheme:dark;
+  --bg:#1b1b1d;--surface:#29292c;--raised:#363639;--press:#444448;--text:#f5f5f6;--soft:#b3b3b9;
+  --edge:rgb(255 255 255/.08);--blue:#8ab8ff;--on-blue:#0c2246;--blue-soft:#2c3b54;--red:#ff4b40;--glow:.34;
+  --lift:0 1px 2px rgb(0 0 0/.3),0 18px 40px -12px rgb(0 0 0/.6)}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font:400 14px/1.4 "Hanken Grotesk","Segoe UI",sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;overflow:hidden;transition:background .25s}
+button,select,input{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;text-align:left}
+button:disabled{cursor:not-allowed}
+svg{display:block;flex:none}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+[hidden]{display:none!important}
+
+.shell{flex:1;min-height:0;position:relative;display:grid;grid-template-columns:minmax(0,1fr) 332px;grid-template-rows:auto minmax(0,1fr) auto;transition:grid-template-columns .45s cubic-bezier(.3,.8,.2,1);isolation:isolate;overflow:hidden}
+.shell.nopanel{grid-template-columns:minmax(0,1fr) 0px}
+#ambient{position:absolute;inset:-8%;width:116%;height:116%;z-index:-1;filter:blur(90px) saturate(.85);opacity:var(--glow);pointer-events:none}
+
+.top{grid-column:1/-1;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:12px 16px}
+.chip{display:flex;align-items:center;gap:10px;min-width:0}
+.chip b{font-weight:650;white-space:nowrap}.chip small{font-size:13px;white-space:nowrap}
+.tools{display:flex;gap:8px;justify-content:flex-end;align-items:center}
+.tools .left{font-size:13px;margin-right:6px;white-space:nowrap}
+.icon{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:var(--surface);box-shadow:inset 0 0 0 1px var(--edge)}
+.icon:hover{background:var(--raised)}
+
+.seg{display:flex;background:var(--raised);border-radius:13px;padding:3px;gap:2px}
+.top .seg{background:var(--surface);box-shadow:inset 0 0 0 1px var(--edge)}
+.seg button{padding:7px 14px;border-radius:10px;font-weight:550;color:var(--soft);text-align:center;white-space:nowrap;flex:1}
+.seg button:hover:not(:disabled){color:var(--text)}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgb(0 0 0/.16)}
+.top .seg button[aria-pressed=true]{background:var(--text);color:var(--bg);box-shadow:none}
+[data-theme=dark] .seg button[aria-pressed=true]{background:var(--press)}
+[data-theme=dark] .top .seg button[aria-pressed=true]{background:var(--text)}
+
+.stage{grid-column:1;min-height:0;min-width:0;position:relative;display:grid;place-items:center}
+#pic{position:absolute;border-radius:22px;overflow:hidden;box-shadow:0 24px 60px -20px rgb(0 0 0/.45);background:#567}
+#pic canvas{width:100%;height:100%;display:block}
+.live #pic{outline:3px solid var(--red);outline-offset:3px}
+.live.web #pic{outline-color:var(--blue)}
+.seg button:disabled{opacity:.45}
+.tag{position:absolute;left:14px;top:14px;padding:5px 11px;border-radius:10px;background:rgb(15 18 22/.62);color:#fff;font-size:13px;font-weight:550}
+.toast{position:absolute;bottom:14px;left:50%;translate:-50% 0;background:var(--surface);border-radius:16px;box-shadow:var(--lift);padding:12px 16px;min-width:300px;display:flex;gap:16px;align-items:center;z-index:3;animation:rise .3s cubic-bezier(.2,.9,.3,1)}
+.toast div{flex:1}.toast b{font-weight:600}
+.track{height:5px;border-radius:3px;background:var(--press);margin-top:8px;overflow:hidden}.track i{display:block;height:100%;background:var(--blue);border-radius:3px;transition:width .2s linear}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+
+.dockwrap{grid-column:1;padding:14px 16px 16px;display:flex;justify-content:center;min-width:0;position:relative;z-index:4}
+.dock{background:var(--surface);border-radius:26px;box-shadow:var(--lift),inset 0 0 0 1px var(--edge);padding:10px;display:flex;align-items:center;gap:10px;max-width:100%}
+.modes{flex-direction:column;border-radius:17px}
+.modes button{padding:3px 12px;font-size:13px;line-height:1.35;text-align:left}
+.tiles{display:flex;gap:4px}
+.tile{padding:9px 15px;border-radius:16px;min-width:88px}
+.tile span{display:block;font-size:12.5px;color:var(--soft)}
+.tile b{display:block;font-size:21px;font-weight:620;letter-spacing:-.015em;line-height:1.25;white-space:nowrap}
+.tile:hover{background:var(--raised)}
+.tile[aria-expanded=true]{background:var(--blue-soft)}
+.shutter{width:68px;height:68px;border-radius:50%;border:4px solid var(--text);display:grid;place-items:center;flex:none;margin:0 4px 0 8px}
+.shutter i{width:50px;height:50px;border-radius:50%;background:var(--red);transition:all .28s cubic-bezier(.3,1.3,.5,1)}
+.shutter:hover i{width:46px;height:46px}
+.shutter.photo i{background:var(--text)}
+.shutter.on i{width:26px;height:26px;border-radius:7px}
+.shutter:disabled{opacity:.35}
+.primary{background:var(--blue);color:var(--on-blue);font-weight:620;font-size:16px;border-radius:17px;padding:0 24px;height:60px;white-space:nowrap}
+.primary:hover{filter:brightness(1.08)}
+.primary.stop{background:var(--text);color:var(--bg)}
+.clock{font-size:34px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;padding:0 8px 0 14px;min-width:112px}
+.sum{color:var(--soft);padding-right:10px;white-space:nowrap}
+.sum b{display:block;color:var(--text);font-weight:600}
+.soft{background:var(--raised);border-radius:15px;padding:0 18px;height:52px;font-weight:580;white-space:nowrap}
+.soft:hover{background:var(--press)}
+
+.pop{position:absolute;bottom:calc(100% - 6px);background:var(--surface);border-radius:22px;box-shadow:var(--lift),inset 0 0 0 1px var(--edge);padding:12px;z-index:9;animation:rise .2s cubic-bezier(.2,.9,.3,1);max-width:calc(100% - 32px)}
+.row{display:flex;gap:6px;flex-wrap:wrap}
+.opt{padding:11px 16px;border-radius:13px;background:var(--raised);font-weight:580;min-width:76px}
+.opt small{display:block;font-weight:400;font-size:12.5px;color:var(--soft)}
+.opt:hover:not(:disabled){background:var(--press)}
+.opt[aria-pressed=true]{background:var(--blue);color:var(--on-blue)}.opt[aria-pressed=true] small{color:inherit}
+.opt:disabled{background:none;color:var(--soft);box-shadow:inset 0 0 0 1px var(--edge)}
+.lenses{display:grid;grid-template-columns:repeat(3,158px);gap:8px}
+.lens{border-radius:15px;padding:4px 4px 8px;font-weight:570;font-size:13px}
+.lens canvas{width:100%;aspect-ratio:16/9;border-radius:12px;display:block;margin-bottom:6px;background:#678}
+.lens span{padding:0 6px}
+.lens:hover:not(:disabled){background:var(--raised)}
+.lens[aria-pressed=true]{background:var(--blue);color:var(--on-blue)}
+.lens:disabled{color:var(--soft)}.lens:disabled canvas{opacity:.3}
+.note{font-size:13px;color:var(--soft);padding:10px 4px 0;max-width:48ch}
+
+.panel{grid-column:2;grid-row:2/4;min-height:0;overflow:hidden}
+.scroll{width:316px;height:calc(100% - 16px);background:var(--surface);border-radius:26px;box-shadow:var(--lift),inset 0 0 0 1px var(--edge);overflow:hidden auto;padding:18px;transition:opacity .25s;scrollbar-width:thin;scrollbar-color:var(--press) transparent}
+.nopanel .scroll{opacity:0;visibility:hidden}
+.scroll h2{font-size:15px;font-weight:650;margin-bottom:10px}
+.scroll section+section{margin-top:26px}
+.warn{background:var(--blue-soft);border-radius:17px;padding:14px}
+.warn p{margin:2px 0 10px;font-size:13px}
+.warn button{background:var(--blue);color:var(--on-blue);border-radius:11px;padding:8px 14px;font-weight:600}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.preset{background:var(--raised);border-radius:16px;padding:12px 13px;min-height:80px;display:flex;flex-direction:column}
+.preset b{font-weight:620}.preset span{font-size:13px;color:var(--soft);line-height:1.35}
+.preset:hover{background:var(--press)}
+.preset[aria-pressed=true]{background:var(--blue-soft);box-shadow:inset 0 0 0 2px var(--blue)}
+.f{margin-top:14px}.f>span,.line>span{font-weight:530}
+.f .seg{margin-top:6px}.f .seg button{padding:7px 6px}
+.line{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;margin-top:6px}
+.line select{appearance:none;background:var(--raised) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m2 4 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 12px center;border:0;border-radius:12px;padding:9px 32px 9px 14px}
+.line option{background:var(--surface)}
+.switch{appearance:none;width:46px;height:28px;border-radius:14px;background:var(--soft);position:relative;cursor:pointer;transition:background .2s;flex:none}
+.switch::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:translate .22s cubic-bezier(.3,1.3,.5,1)}
+.switch:checked{background:var(--blue)}.switch:checked::after{translate:18px 0;background:var(--on-blue)}
+.slide{margin-top:14px;display:block}.slide span{display:flex;justify-content:space-between;font-weight:530}.slide output{color:var(--soft);font-variant-numeric:tabular-nums}
+.slide input{width:100%;margin-top:8px;accent-color:var(--blue)}
+.tip{font-size:13px;color:var(--soft);margin-top:10px}
+
+.page{grid-column:1/-1;grid-row:2/4;overflow:auto;padding:16px 32px 32px}
+.page h1{font-size:30px;font-weight:650;letter-spacing:-.025em}
+.page>p{color:var(--text)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px;margin-top:22px}
+.card{background:var(--surface);border-radius:20px;padding:7px 7px 12px;box-shadow:inset 0 0 0 1px var(--edge)}
+.card canvas{width:100%;aspect-ratio:16/9;border-radius:15px;display:block}
+.card div{display:flex;align-items:center;gap:8px;padding:10px 7px 0}
+.card p{flex:1;min-width:0;font-size:13px;color:var(--soft)}.card b{display:block;font-size:14px;font-weight:600;color:var(--text)}
+.card .soft{height:38px;padding:0 14px;border-radius:12px}
+.off{display:grid;place-items:center}
+.offcard{background:var(--surface);border-radius:30px;box-shadow:var(--lift);padding:36px 40px;max-width:520px}
+.offcard ol{padding-left:20px;margin:18px 0 26px}.offcard li{padding:5px 0 5px 4px}.offcard li::marker{font-weight:650;color:var(--blue)}
+
+.review{flex:none;display:flex;flex-wrap:wrap;gap:4px 16px;padding:7px 18px;font-size:13px;background:#000;color:#fff}
+.review button{text-decoration:underline;text-underline-offset:3px;padding:2px 0}.review button[aria-pressed=true]{font-weight:700}
+
+@media (max-width:1180px){.shell{grid-template-columns:minmax(0,1fr) 292px}.scroll{width:276px}.tile{padding:9px 10px;min-width:0}.tile b{font-size:18px}.dock{gap:6px}}
+@media (max-width:860px){
+  body{overflow:auto;height:auto}.shell,.shell.nopanel{display:flex;flex-direction:column}.top{grid-template-columns:1fr auto}.top>.seg{grid-column:1/-1;grid-row:2}.tools .left{display:none}
+  .stage{height:60vw;min-height:230px}.panel{padding:0 16px 16px}.scroll{width:100%;height:auto}.nopanel .panel{display:none}
+  .dock{flex-wrap:wrap;justify-content:center}.tiles{flex-wrap:wrap;justify-content:center}.lenses{grid-template-columns:repeat(2,1fr)}.pop{left:16px!important;right:16px}.modes{flex-direction:row}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="shell" id="shell">
+  <canvas id="ambient" width="64" height="40" aria-hidden="true"></canvas>
+  <header class="top" id="top"></header>
+  <main class="stage" id="stage"><div id="pic"><canvas id="view" role="img" aria-label="Sample picture showing the chosen lens"></canvas><div class="tag" id="tag"></div></div><div id="toast" aria-live="polite"></div></main>
+  <div class="dockwrap" id="dock"></div>
+  <aside class="panel" id="panel"></aside>
+  <div class="page" id="page" hidden></div>
+</div>
+<footer class="review"><span>Prototype only. Show the app when the camera is:</span><button data-state="on">Connected</button><button data-state="off">Not connected</button><button data-state="hot">Overheating</button></footer>
+
+<script id="fs" type="x-shader">
+precision highp float;uniform vec2 R;uniform float T,fov,fish,roll,sx;
+float h(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n(p);p=p*2.03+7.1;a*=.5;}return s;}
+const vec3 S=vec3(.36,.115,.926);
+vec3 env(vec3 d){float e=max(d.y,0.);
+ vec3 c=mix(vec3(1.,.66,.42),vec3(.56,.62,.70),smoothstep(0.,.26,e));c=mix(c,vec3(.13,.29,.50),smoothstep(.16,.85,e));
+ float s=max(dot(d,normalize(S)),0.);c+=vec3(1.,.5,.2)*pow(s,14.)*.55+vec3(1.,.8,.5)*pow(s,1400.)*7.;
+ float cl=smoothstep(.5,.85,fbm(d.xz/(e+.16)*vec2(.7,1.7)+3.));c=mix(c,vec3(1.,.74,.60)+pow(s,8.)*.4,cl*.6*smoothstep(.02,.2,e));
+ float a=atan(d.x,d.z);
+ for(int i=0;i<3;i++){float k=float(i);float m=(.21-k*.062)*fbm(vec2(a*(2.2+k*1.3)+k*9.+1.5,k*4.))*1.35+.012*fbm(vec2(a*26.,k))-.012*k;
+  vec3 mc=mix(vec3(.60,.47,.48),vec3(.08,.16,.19),k*.5);mc*=.78+.5*fbm(vec2(a*34.+d.y*30.,d.y*70.-a*12.));mc=mix(mc,vec3(1.,.62,.4),pow(s,10.)*.45*(1.-k*.3)+.10*exp(-e*20.));
+  c=mix(c,mc,smoothstep(0.,.0025,m-e));}
+ return c;}
+void main(){vec2 p=(gl_FragCoord.xy-.5*R)/(.5*max(R.x,R.y));p.x/=sx;float vg=dot(p,p);
+ float ro=roll*(1.+.35*sin(T*.7));float cr=cos(ro),sr=sin(ro);p=mat2(cr,-sr,sr,cr)*p;
+ float r=length(p)+1e-5,m=radians(fov*.5),th=mix(atan(r*tan(m)),r*m,fish);vec3 d=vec3(p/r*sin(th),cos(th));
+ float pt=-.20+.012*sin(T*.9);d.yz=mat2(cos(pt),-sin(pt),sin(pt),cos(pt))*d.yz;
+ vec3 c;
+ if(d.y>=0.)c=env(d);else{float t=min(-1./d.y,400.);vec2 q=d.xz*t+vec2(0.,T*1.1);float f=1./(1.+t*.10);vec2 g=vec2(0.);float w=1.3,am=.13;
+  for(int i=0;i<4;i++){vec2 u=q*w+vec2(T*.35,-T*.2)*float(i+1);float b=n(u);g+=vec2(n(u+vec2(.12,0))-b,n(u+vec2(0,.12))-b)/.12*am;w*=2.1;am*=.62;}
+  vec3 N=normalize(vec3(-g.x*f,1.,-g.y*f));vec3 rr=reflect(d,N);rr.y=abs(rr.y)+.004;float fr=.05+.95*pow(1.-max(dot(-d,N),0.),4.);
+  c=mix(vec3(.02,.13,.17),env(normalize(rr)),fr);c=mix(c,vec3(.93,.62,.45),smoothstep(60.,400.,t)*.35);
+  float kt=-.46/d.y;vec2 k=d.xz*kt;float z=k.y/2.15,hw=.36*sqrt(max(0.,1.-z*z*z));float x=abs(k.x)/max(hw,.001);
+  if(k.y>.12&&z<1.){float ed=smoothstep(1.,.965,x);vec3 kc=vec3(.96,.61,.07)*(1.02-.55*x*x);kc+=vec3(1.,.7,.4)*pow(max(0.,1.-abs(k.x-.05)*7.),3.)*.22;
+   float ht=length(vec2(k.x,(k.y-1.02)*.72));kc=mix(kc,vec3(.05,.06,.07)+.12*smoothstep(.10,.14,ht),smoothstep(.155,.148,ht));
+   float ln=min(abs(k.x-(k.y-1.45)*.62),abs(k.x+(k.y-1.45)*.62));if(abs(k.y-1.45)<.20)kc=mix(kc,vec3(.06),smoothstep(.012,.006,ln));
+   kc=mix(kc,vec3(.10,.11,.12),smoothstep(.88,.91,x));c=mix(c,kc,ed);}
+ }
+ c=1.-exp(-c*1.55);c=pow(c,vec3(1.06));c*=1.-.20*vg*vg;gl_FragColor=vec4(c,1.);}
+</script>
+<script>
+/* Option names are the HERO12 Black entries in GoPro's spec. Frame-rate limits are illustrative. */
+const $=s=>document.querySelector(s);
+const LENS={'Wide':[118,1,.05],'SuperView':[128,1,.05,1.1],'HyperView':[142,1,.05,1.22],'Linear':[92,0,.05],'Linear + Horizon Leveling':[88,0,0],'Linear + Horizon Lock':[76,0,0],'Narrow':[60,.1,.05]};
+const SHORT={'Linear + Horizon Leveling':'Linear, leveled','Linear + Horizon Lock':'Linear, locked'};
+const AR={'16:9':16/9,'9:16':9/16,'8:7':8/7,'4:3':4/3},ARN={'16:9':'Widescreen','9:16':'Vertical','8:7':'Full sensor','4:3':'Classic'};
+const RES={'16:9':['5.3K','4K','2.7K','1080p'],'9:16':['4K','1080p'],'8:7':['5.3K','4K'],'4:3':['4K','2.7K']},MAX={'5.3K':50,'4K':100,'2.7K':200,'1080p':200};
+const NAME={aspect:'Shape',res:'Resolution',fps:'Frame rate',lens:'Lens',output:'Photo type',plens:'Lens',interval:'Interval',lapse:'Type'};
+const MODES={
+ 'Video':{t:['aspect','res','fps','lens'],s:[['Stabilization','stab',['Off','Low','Auto Boost']],['Color','profile',['Standard','HDR','Log']],['Bit depth','depth',['8-bit','10-bit']],['Bit rate','rate',['Standard','High']],['HindSight','hind',['Off','15 sec','30 sec']],['Anti-flicker','hz',['50 Hz','60 Hz']],['Stop after','stop',['No limit','15 seconds','30 seconds','1 minute','5 minutes','15 minutes','30 minutes','1 hour','2 hours','3 hours']]],
+  p:[['Standard',{aspect:'16:9',res:'5.3K',fps:'25',lens:'Wide',profile:'Standard'}],['Custom 1',{aspect:'16:9',res:'1080p',fps:'25',lens:'Linear',profile:'Standard'}],['Custom 2',{aspect:'16:9',res:'4K',fps:'25',lens:'Wide',profile:'Log'}],['Custom 3',{aspect:'16:9',res:'1080p',fps:'25',lens:'Wide',profile:'Standard'}]]},
+ 'Photo':{t:['output','plens','interval'],s:[['Stop interval after','pdur',['Off','15 seconds','1 minute','5 minutes','1 hour']]],p:[['Photo',{output:'HDR',plens:'Linear'}],['Burst',{output:'Standard',plens:'Linear'}],['Night',{output:'Standard',plens:'Wide'}]]},
+ 'Time lapse':{t:['lapse','res','lens'],s:[['Trail length','trail',['Short','Long','Max']],['Stop after','tdur',['No limit','1 minute','5 minutes','1 hour','3 hours']]],p:['TimeWarp','Star trails','Light painting','Vehicle lights','Time lapse','Night lapse'].map((n,i)=>[n,{lapse:n,aspect:'16:9',res:'4K',lens:i?'Wide':'Linear'}])}};
+const S={tab:'studio',cam:'on',mode:'Video',preset:'Standard',open:null,rec:false,sec:0,marks:0,copy:null,clock:false,auto:true,panel:true,theme:localStorage.getItem('theme')||'system',
+ v:{aspect:'16:9',res:'5.3K',fps:'25',lens:'Wide',profile:'Standard',stab:'Low',depth:'10-bit',rate:'High',hind:'Off',hz:'50 Hz',stop:'No limit',output:'HDR',plens:'Linear',interval:'One shot',pdur:'Off',lapse:'TimeWarp',trail:'Max',tdur:'No limit'},
+ w:{on:false,res:'1080p',lens:'Linear',zoom:1,x:0,y:0,mirror:false,rot:'0°',bright:0,contrast:0,color:0,stab:'Low'}};
+const icon=p=>`<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const IC={light:icon('<circle cx="10" cy="10" r="3.4"/><path d="M10 2v1.6M10 16.4V18M2 10h1.6M16.4 10H18M4.3 4.3l1.2 1.2M14.5 14.5l1.2 1.2M15.7 4.3l-1.2 1.2M5.5 14.5l-1.2 1.2"/>'),dark:icon('<path d="M16.5 12A7 7 0 0 1 8 3.5a7 7 0 1 0 8.5 8.5Z"/>'),system:icon('<rect x="2.5" y="3.5" width="15" height="10.5" rx="2"/><path d="M7 17h6"/>'),panel:icon('<rect x="2.5" y="3.5" width="15" height="13" rx="3"/><path d="M12.5 3.5v13"/>')};
+
+/* ---- moving sample picture, projected through the chosen lens ---- */
+const glc=document.createElement('canvas'),gl=glc.getContext('webgl',{preserveDrawingBuffer:true});let U;
+if(gl){const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o};
+ const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}'));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,$('#fs').textContent));gl.linkProgram(p);gl.useProgram(p);
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.bindAttribLocation(p,0,'a');gl.vertexAttribPointer(gl.getAttribLocation(p,'a'),2,gl.FLOAT,false,0,0);
+ U=n=>gl.getUniformLocation(p,n)}
+function shot(cv,lens,w,h,t){w=Math.max(2,w|0);h=Math.max(2,h|0);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}const c=cv.getContext('2d');
+ if(!gl){c.fillStyle='#6b8698';c.fillRect(0,0,w,h);return c}
+ if(glc.width!==w||glc.height!==h){glc.width=w;glc.height=h}gl.viewport(0,0,w,h);const L=LENS[lens];
+ gl.uniform2f(U('R'),w,h);gl.uniform1f(U('T'),t);gl.uniform1f(U('fov'),L[0]);gl.uniform1f(U('fish'),L[1]);gl.uniform1f(U('roll'),L[2]);gl.uniform1f(U('sx'),L[3]||1);gl.drawArrays(gl.TRIANGLES,0,3);c.drawImage(glc,0,0);return c}
+const web=()=>S.tab==='webcam',lensNow=()=>web()?S.w.lens:S.mode==='Photo'?S.v.plens:S.v.lens;
+function size(){const st=$('#stage'),W=st.clientWidth-32,H=st.clientHeight-8;if(W<20||H<20)return;const a=web()?(/90|270/.test(S.w.rot)?9/16:16/9):S.mode==='Photo'?8/7:AR[S.v.aspect];const w=Math.min(W,H*a);const p=$('#pic').style;p.width=w+'px';p.height=w/a+'px'}
+const buf=document.createElement('canvas');
+function draw(t){if($('#stage').hidden)return;const v=$('#view'),w=v.clientWidth,h=v.clientHeight;if(!w)return;const k=Math.min(1,1100/Math.max(w,h))*Math.min(devicePixelRatio||1,1.5);
+ if(web()){const o=S.w,deg=parseInt(o.rot),t9=deg%180,sw=t9?h:w,shh=t9?w:h,lim=(o.zoom-1)/2;o.x=Math.max(-lim,Math.min(lim,o.x));o.y=Math.max(-lim,Math.min(lim,o.y));
+  shot(buf,o.lens,sw*k,shh*k,t);if(v.width!==(w*k|0)||v.height!==(h*k|0)){v.width=w*k;v.height=h*k}const c=v.getContext('2d');c.setTransform(1,0,0,1,0,0);c.translate(v.width/2,v.height/2);if(o.mirror)c.scale(-1,1);c.rotate(deg*Math.PI/180);c.scale(o.zoom,o.zoom);c.drawImage(buf,(-.5+o.x/o.zoom)*buf.width,(-.5+o.y/o.zoom)*buf.height);
+  v.style.filter=`brightness(${1+o.bright/100}) contrast(${1+o.contrast/100}) saturate(${1+o.color/100})`}
+ else{shot(v,lensNow(),w*k,h*k,t);v.style.filter=S.mode==='Video'&&S.v.profile==='Log'?'contrast(.66) saturate(.55) brightness(1.1)':''}
+ $('#ambient').getContext('2d').drawImage(v,0,0,64,40)}
+const still=matchMedia('(prefers-reduced-motion:reduce)');let last=0;
+function loop(ms){if(ms-last>32){last=ms;draw(still.matches?2:ms/1000)}requestAnimationFrame(loop)}
+
+/* ---- pieces ---- */
+const seg=(g,k,o)=>`<div class="seg" role="group">${o.map(x=>`<button data-set="${g}.${k}" data-val="${x}" aria-pressed="${S[g][k]===x}">${x}</button>`).join('')}</div>`;
+const pick=(l,k,o)=>`<label class="line"><span>${l}</span><select data-k="${k}">${o.map(x=>`<option ${S.v[k]===x?'selected':''}>${x}</option>`).join('')}</select></label>`;
+const setting=([l,k,o])=>o.length>3?pick(l,k,o):`<div class="f"><span>${l}</span>${seg('v',k,o)}</div>`;
+const shown=k=>k==='fps'?S.v.fps+' fps':SHORT[S.v[k]]||S.v[k];
+const about=p=>Object.entries(p).filter(([k,v])=>!['aspect','lapse'].includes(k)&&!(k==='profile'&&v==='Standard')).map(([k,v])=>k==='fps'?v+' fps':v).join(', ');
+const clock=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+function opts(k){const v=S.v,n=+v.fps;
+ if(k==='aspect')return Object.keys(AR).map(o=>[o,ARN[o]]);if(k==='res')return RES[v.aspect].map(o=>[o]);
+ if(k==='fps')return[24,25,50,100,200].map(f=>[''+f,f===24?'Film look':f===25?'Normal':`${f/25}× slow motion`,f>MAX[v.res]||(v.aspect!=='16:9'&&f>50)||(v.aspect==='8:7'&&v.res==='5.3K'&&f>25)]);
+ if(k==='lens')return Object.keys(LENS).filter(o=>o!=='Narrow').map(o=>[o,'',v.aspect!=='16:9'&&/Super|Hyper/.test(o)]);
+ if(k==='plens')return[['Wide'],['Linear']];if(k==='output')return[['Standard'],['Raw'],['HDR'],['SuperPhoto']];
+ if(k==='interval')return['One shot','0.5 s','1 s','2 s','3 s','5 s','10 s','30 s','60 s','120 s'].map(o=>[o]);
+ if(k==='lapse')return MODES['Time lapse'].p.map(p=>[p[0]]);
+ if(k==='w.res')return[['1080p'],['720p']];if(k==='w.lens')return['Wide','SuperView','Linear','Narrow'].map(o=>[o])}
+const val=k=>k.startsWith('w.')?S.w[k.slice(2)]:S.v[k];
+function settle(){for(const k of['res','fps','lens']){const o=opts(k);if(!o.some(x=>x[0]===S.v[k]&&!x[2]))S.v[k]=o.filter(x=>!x[2]).pop()[0]}}
+const tile=(k,l,v)=>`<button class="tile" data-open="${k}" aria-expanded="${S.open===k}"><span>${l}</span><b>${v}</b></button>`;
+
+function top_(){$('#top').innerHTML=`<div class="chip">${S.cam==='off'?'<b>No camera</b>':`<b>HERO12 Black</b><small>${S.cam==='hot'?'Too hot':'USB power, no battery'}</small>`}</div>
+ <nav class="seg" aria-label="Sections">${['Studio','Webcam','Files'].map(t=>`<button data-tab="${t.toLowerCase()}" aria-pressed="${S.tab===t.toLowerCase()}" ${S.rec&&t!=='Studio'?'disabled title="Stop recording first"':''}>${t}</button>`).join('')}</nav>
+ <div class="tools">${S.cam==='off'?'':'<span class="left">13 h 9 min left</span>'}<button class="icon" data-act="theme" aria-label="Theme: ${S.theme}. Change" title="Theme: ${S.theme}">${IC[S.theme]}</button>${S.tab==='files'||S.cam==='off'?'':`<button class="icon" data-act="panel" aria-pressed="${S.panel}" aria-label="Show or hide settings" title="Show or hide settings">${IC.panel}</button>`}</div>`}
+function dock(){const m=MODES[S.mode],hot=S.cam==='hot';let h;
+ if(web())h=`<div class="tiles">${tile('w.res','Resolution',S.w.res)}${tile('w.lens','Lens',S.w.lens)}</div>${S.w.on?'<div class="sum"><b>Webcam is on</b>In your call, choose OBS Virtual Camera</div>':''}<button class="primary ${S.w.on?'stop':''}" data-act="web">${S.w.on?'Stop webcam':'Start webcam'}</button>`;
+ else if(S.rec)h=`<div class="clock" id="clock" role="timer">${clock(S.sec)}</div><div class="sum"><b>Recording</b>${m.t.filter(k=>k!=='aspect').map(shown).join(', ')}</div><button class="soft" data-act="mark">Mark highlight${S.marks?` (${S.marks})`:''}</button><button class="shutter on" data-act="rec" aria-label="Stop recording"><i></i></button>`;
+ else h=`<div class="seg modes" role="group" aria-label="Capture mode">${Object.keys(MODES).map(n=>`<button data-mode="${n}" aria-pressed="${S.mode===n}">${n}</button>`).join('')}</div><div class="tiles">${m.t.map(k=>tile(k,NAME[k],shown(k))).join('')}</div><button class="shutter ${S.mode==='Photo'?'photo':''}" data-act="rec" aria-label="${S.mode==='Photo'?'Take photo':'Record'}" ${hot?'disabled':''}><i></i></button>`;
+ $('#dock').innerHTML=`<div class="dock">${h}</div>`;if(S.open)popover()}
+function popover(){const k=S.open,o=opts(k),lens=/lens/.test(k),p=document.createElement('div');p.className='pop';p.setAttribute('role','group');p.setAttribute('aria-label',NAME[k]||'Options');
+ p.innerHTML=(lens?`<div class="lenses">${o.map(x=>`<button class="lens" data-opt="${x[0]}" aria-pressed="${val(k)===x[0]}" ${x[2]?'disabled':''}><canvas></canvas><span>${SHORT[x[0]]||x[0]}</span></button>`).join('')}</div>`:`<div class="row">${o.map(x=>`<button class="opt" data-opt="${x[0]}" aria-pressed="${val(k)===x[0]}" ${x[2]?'disabled':''}>${x[0]}${x[1]?`<small>${x[1]}</small>`:''}</button>`).join('')}</div>`)
+  +(k==='w.res'?'<p class="note">1080p is the most this camera sends live. For 4K, record in Studio.</p>':o.some(x=>x[2])?`<p class="note">Dimmed options don't work with ${S.v.aspect}${k==='fps'?' at '+S.v.res:''}.</p>`:'');
+ const D=$('#dock');D.append(p);const b=D.querySelector(`[data-open="${k}"]`).getBoundingClientRect(),r=D.getBoundingClientRect();p.style.left=Math.max(16,Math.min(b.left-r.left,r.width-p.offsetWidth-16))+'px';
+ p.querySelectorAll('.lens').forEach(e=>shot(e.querySelector('canvas'),e.dataset.opt,320,180,2))}
+function panel(){const w=S.w,sl=(l,k,a,b,s,f)=>`<label class="slide"><span>${l}<output>${f(w[k])}</output></span><input type="range" data-r="${k}" min="${a}" max="${b}" step="${s}" value="${w[k]}"></label>`,m=MODES[S.mode],sc=$('.scroll')?.scrollTop||0;
+ $('#panel').innerHTML=`<div class="scroll">`+(web()?`<section><h2>Framing</h2>${sl('Zoom','zoom',1,4,.05,FMT.zoom)}<div class="f"><span>Rotate</span>${seg('w','rot',['0°','90°','180°','270°'])}</div><label class="line"><span>Mirror</span><input class="switch" type="checkbox" role="switch" data-act="mirror" ${w.mirror?'checked':''}></label><p class="tip">Scroll on the picture to zoom, then drag to reframe.</p></section>
+ <section><h2>Picture</h2>${sl('Brightness','bright',-50,50,1,FMT.x)}${sl('Contrast','contrast',-50,50,1,FMT.x)}${sl('Color','color',-100,100,1,FMT.x)}<button class="soft" style="height:42px;margin-top:16px" data-act="reset">Reset all</button></section>
+ <section><h2>Stabilization</h2>${seg('w','stab',['Off','Low','Auto Boost'])}<p class="tip">Changing this restarts the webcam for a moment.</p></section>`
+ :`${S.clock?'':`<section class="warn"><h2 style="margin:0">Camera clock is wrong</h2><p>It says 1 January 2016, so new files will get the wrong date.</p><button data-act="clock">Set to PC time</button></section>`}
+ <section><h2>Presets</h2><div class="presets">${m.p.map(([n,p])=>`<button class="preset" data-preset="${n}" aria-pressed="${S.preset===n}"><b>${n}</b><span>${about(p)}</span></button>`).join('')}</div></section>
+ <section><h2>Settings</h2>${m.s.map(setting).join('')}</section>
+ <section><h2>After recording</h2><label class="line"><span>Copy the original to this PC</span><input class="switch" type="checkbox" role="switch" data-act="auto" ${S.auto?'checked':''}></label></section>`)+'</div>';$('.scroll').scrollTop=sc}
+const FMT={zoom:v=>(+v).toFixed(2).replace(/0$/,'')+'×',x:v=>v>0?'+'+v:v};
+function toast(){$('#toast').innerHTML=S.tab!=='studio'&&S.cam!=='hot'?'':S.cam==='hot'?`<div class="toast"><div><b>The camera is too hot to record</b><br>Let it cool down. Recording comes back on its own.</div></div>`
+ :S.copy===null||S.rec?'':S.copy<100?`<div class="toast"><div><b>Copying GX011984.MP4</b><div class="track"><i style="width:${S.copy}%"></i></div></div></div>`:`<div class="toast"><div><b>Saved to Videos\\GoPro</b><br>GX011984.MP4</div><button class="soft" style="height:40px" data-act="done">Show in folder</button></div>`}
+function page(){const P=$('#page');if(S.cam==='off'){P.className='page off';P.innerHTML=`<div class="offcard"><h1>Connect your camera</h1><ol><li>Plug it into this PC with a USB-C data cable. Charge-only cables won't work.</li><li>Turn the camera on.</li><li>On the camera, set USB to GoPro Connect, not MTP.</li><li>Close GoPro's own Webcam app.</li></ol><button class="primary" data-state="on">Look again</button><p class="tip">The app also connects by itself when it finds the camera.</p></div>`}
+ else{P.className='page';const f=[['GX011983.MP4','Video, 0.4 MB','Wide'],['G0021953.JPG','Burst, 174 MB','Linear'],['G0011923.JPG','Burst of 30, 175 MB','Narrow'],['GOPR1922.JPG','Photo, 1.7 MB','SuperView'],['GOPR1921.JPG','Photo, 0.3 MB','HyperView'],['GX011920.MP4','Video, 0.2 MB','Linear + Horizon Lock'],['GX011919.MP4','Video, 0.1 MB','Wide']];
+ P.innerHTML=`<h1>On the camera</h1><p>7 items, 255 GB free. Copying never removes anything from the camera. Pictures here are samples.</p><div class="grid">${f.map(x=>`<article class="card"><canvas data-l="${x[2]}"></canvas><div><p><b>${x[0]}</b>${x[1]}</p><button class="soft" data-act="cp">Copy</button></div></article>`).join('')}</div>`;P.querySelectorAll('canvas').forEach((c,i)=>shot(c,c.dataset.l,400,225,i*37+5))}}
+function render(){settle();const f=document.activeElement,key=f&&f!==document.body?[...f.attributes].filter(a=>a.name.startsWith('data-')).map(a=>`[${a.name}="${CSS.escape(a.value)}"]`).join(''):'';
+ document.documentElement.dataset.theme=S.theme==='system'?(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light'):S.theme;
+ const pg=S.cam==='off'||S.tab==='files';$('#stage').hidden=$('#dock').hidden=$('#panel').hidden=pg;$('#page').hidden=!pg;
+ $('#shell').className='shell'+(pg||S.rec||!S.panel?' nopanel':'')+(S.rec?' live':web()&&S.w.on?' live web':'');
+ $('#tag').textContent=S.mode==='Video'&&!web()&&S.v.profile==='Log'?'Sample picture, Log':'Sample picture';
+ document.querySelectorAll('.review [data-state]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.state===S.cam));
+ top_();if(pg)page();else{dock();panel();toast();size()}
+ if(key)document.querySelector(key)?.focus({preventScroll:true})}
+
+let tick,cp;
+function rec(){if(S.cam!=='on'||S.mode==='Photo')return;S.open=null;clearInterval(cp);clearInterval(tick);
+ if(S.rec){S.rec=false;S.copy=null;if(S.auto){S.copy=0;cp=setInterval(()=>{S.copy=Math.min(100,S.copy+4);if(S.copy>=100)clearInterval(cp);if(S.copy<100&&$('.track i'))$('.track i').style.width=S.copy+'%';else if(!$('#stage').hidden)toast()},120)}}
+ else{S.rec=true;S.sec=0;S.marks=0;S.copy=null;tick=setInterval(()=>{S.sec++;const e=$('#clock');if(e)e.textContent=clock(S.sec)},1000)}render()}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b){if(S.open&&!e.target.closest('.pop')){S.open=null;dock()}return}const d=b.dataset,a=d.act;
+ if(d.open){S.open=S.open===d.open?null:d.open;return dock()}
+ if(d.opt){const k=S.open;if(k.startsWith('w.'))S.w[k.slice(2)]=d.opt;else{S.v[k]=d.opt;S.preset=null}render();return}
+ if(a==='rec')return rec();if(a==='cp'){b.textContent='Copied';b.disabled=true;return}if(a==='mark'){S.marks++;return dock()}
+ S.open=null;
+ if(d.tab)S.tab=d.tab;else if(d.state){if(S.rec){S.rec=false;clearInterval(tick)}S.cam=d.state}
+ else if(d.mode||d.preset){if(d.mode)S.mode=d.mode;const m=MODES[S.mode],p=m.p.find(x=>x[0]===d.preset)||m.p[0];S.preset=p[0];Object.assign(S.v,p[1])}
+ else if(d.set){const[g,k]=d.set.split('.');S[g][k]=d.val;if(k==='profile')S.preset=null}
+ else if(a==='theme'){S.theme={system:'light',light:'dark',dark:'system'}[S.theme];localStorage.setItem('theme',S.theme)}
+ else if(a==='panel')S.panel=!S.panel;else if(a==='clock')S.clock=true;else if(a==='done')S.copy=null;else if(a==='web')S.w.on=!S.w.on;
+ else if(a==='reset')Object.assign(S.w,{zoom:1,x:0,y:0,mirror:false,rot:'0°',bright:0,contrast:0,color:0});render()});
+document.addEventListener('change',e=>{const d=e.target.dataset;if(d.k)S.v[d.k]=e.target.value;else if(d.act==='mirror')S.w.mirror=e.target.checked;else if(d.act==='auto')S.auto=e.target.checked});
+document.addEventListener('input',e=>{const k=e.target.dataset.r;if(k){S.w[k]=+e.target.value;e.target.parentNode.querySelector('output').textContent=(FMT[k]||FMT.x)(S.w[k])}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&S.open){const k=S.open;S.open=null;dock();$(`[data-open="${k}"]`)?.focus()}});
+let drag;const P=$('#pic');P.addEventListener('pointerdown',e=>{if(web()){drag=[e.clientX,e.clientY];P.setPointerCapture(e.pointerId)}});
+P.addEventListener('pointermove',e=>{if(!drag)return;const o=S.w,a=-parseInt(o.rot)*Math.PI/180,dx=(e.clientX-drag[0])*(o.mirror?-1:1),dy=e.clientY-drag[1],t=parseInt(o.rot)%180,W=P.clientWidth,H=P.clientHeight;o.x+=(dx*Math.cos(a)-dy*Math.sin(a))/(t?H:W);o.y+=(dx*Math.sin(a)+dy*Math.cos(a))/(t?W:H);drag=[e.clientX,e.clientY]});
+for(const n of['pointerup','pointercancel'])P.addEventListener(n,()=>drag=null);
+P.addEventListener('wheel',e=>{if(!web())return;e.preventDefault();S.w.zoom=Math.max(1,Math.min(4,S.w.zoom*(e.deltaY<0?1.08:.93)));panel()},{passive:false});
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',render);new ResizeObserver(size).observe($('#stage'));render();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

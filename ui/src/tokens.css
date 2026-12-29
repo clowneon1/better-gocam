@@ -1,0 +1,9 @@
+/* Colours shared by the app and the website. */
+:root{color-scheme:light;
+  --bg:#e9ebee;--surface:#ffffff;--raised:#eff1f4;--press:#e1e4e9;--text:#17191c;--soft:#565c65;
+  --edge:rgb(20 25 35/.1);--blue:#1a5fd0;--on-blue:#fff;--blue-soft:#e2ecfc;--red:#d42a20;--glow:.42;
+  --lift:0 1px 2px rgb(25 35 55/.08),0 14px 34px -10px rgb(25 35 55/.22)}
+:root[data-theme=dark]{color-scheme:dark;
+  --bg:#1b1b1d;--surface:#29292c;--raised:#363639;--press:#444448;--text:#f5f5f6;--soft:#b3b3b9;
+  --edge:rgb(255 255 255/.08);--blue:#8ab8ff;--on-blue:#0c2246;--blue-soft:#2c3b54;--red:#ff4b40;--glow:.34;
+  --lift:0 1px 2px rgb(0 0 0/.3),0 18px 40px -12px rgb(0 0 0/.6)}

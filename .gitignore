@@ -1,0 +1,9 @@
+target/
+node_modules/
+ui/dist/
+ui/dist-site/
+ui/test-results/
+ui/playwright-report/
+src-tauri/gen/
+*.part
+recordings/
