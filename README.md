@@ -6,6 +6,12 @@
 
 *The interactive demo from the website. The scene is drawn, not camera footage. The presets are the app's own.*
 
+## Get it
+
+**[Download for Windows 11](https://github.com/clowneon1/better-gocam/releases/latest/download/better-gocam-setup.exe)**
+
+This is an early version. The installer is not signed yet, so Windows warns about an unknown publisher. It asks for administrator rights, because Windows only shows a camera to other apps when it is installed for the whole computer.
+
 ## What it does
 
 - **Presets:** twelve looks with a live thumbnail each, and your own, saved with the lens and zoom.

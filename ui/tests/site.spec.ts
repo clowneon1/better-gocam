@@ -79,6 +79,12 @@ test('the demo changes the lens', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Narrow' })).toHaveAttribute('aria-pressed', 'true');
   expect(await pixels(page)).not.toEqual(wide);
 });
+test('offers the installer from the newest release, and says what to expect', async ({ page }) => {
+  const get = page.locator('#get');
+  await expect(get.getByRole('link', { name: 'Download for Windows 11' })).toHaveAttribute('href', 'https://github.com/clowneon1/better-gocam/releases/latest/download/better-gocam-setup.exe');
+  await expect(get).toContainText('not signed');
+  await expect(page.getByText('asks GitHub whether there is a newer version')).toBeVisible();
+});
 test('theme choice is remembered', async ({ page }) => {
   const b = page.getByRole('button', { name: /^Theme/ });
   await b.click(); await b.click();
