@@ -1,0 +1,22 @@
+# Tests and builds the app on a Mac. The installer is unsigned. Started by hand only (Actions, "Build Mac", "Run workflow"),
+# because GitHub often has no free Mac and then cancels the job.
+name: Build Mac
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: macos-latest
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: brew install ffmpeg
+      - run: cd ui && npm ci && npx playwright install chromium-headless-shell
+      - run: cd ui && npm test && npm run build
+      # One at a time: these computers have two slow cores and no graphics card, and some tests play 1080p video.
+      - run: cargo test -- --test-threads=1
+      - run: cargo build --bins && cd ui && npm run e2e
+      - run: ui/node_modules/.bin/tauri build
+      - uses: actions/upload-artifact@v4
+        with: { name: installer-macos-latest, path: "target/release/bundle/*/*.*" }

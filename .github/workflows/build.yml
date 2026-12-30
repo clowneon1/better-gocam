@@ -1,17 +1,16 @@
-# Tests and builds the app on Windows and Mac. Installers are unsigned.
+# Tests and builds the app on Windows. The installer is unsigned. The Mac has its own workflow, mac.yml.
 name: Build
 on: { push: { branches: [main] }, pull_request: {}, workflow_dispatch: {} }
 permissions: { contents: read }
 jobs:
   build:
-    strategy: { fail-fast: false, matrix: { os: [windows-latest, macos-latest] } }
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
-      - run: if [ "$RUNNER_OS" = macOS ]; then brew install ffmpeg; else choco install ffmpeg -y; fi
+      - run: choco install ffmpeg -y
       - run: cd ui && npm ci && npx playwright install chromium-headless-shell
       - run: cd ui && npm test && npm run build
       # One at a time: these computers have two slow cores and no graphics card, and some tests play 1080p video.
@@ -19,10 +18,8 @@ jobs:
       - run: cargo build --bins && cd ui && npm run e2e
       - run: ui/node_modules/.bin/tauri build
       # This computer runs as administrator, where the window's browser part did not get the port the test asks for.
-      - if: runner.os == 'Windows'
-        shell: cmd
+      - shell: cmd
         run: reg add "HKLM\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments" /v better-gocam.exe /t REG_SZ /d "--remote-debugging-port=9433" /f
-      - if: runner.os == 'Windows'
-        run: cd ui && npm run desktop
+      - run: cd ui && npm run desktop
       - uses: actions/upload-artifact@v4
-        with: { name: "installer-${{ matrix.os }}", path: "target/release/bundle/*/*.*" }
+        with: { name: installer-windows-latest, path: "target/release/bundle/*/*.*" }

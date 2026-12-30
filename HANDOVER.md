@@ -10,7 +10,7 @@ One app with two tabs at the top: **Webcam**, the main one, and **Recording**. T
 - **Memory card:** every camera setting, up to 5.3K, with optional automatic transfer to the PC. (The user wrote "ssd"; taken to mean the camera's SD card.)
 
 - The user renamed the repository to **better-gocam** (2026-12-29). The app is renamed too.
-- **Low load is a main rule:** the user streams and plays games at the same time and does not want much GPU work. No AI upscaling, background blur or face tracking. **On everything GoPro Webcam also does, the load must be equal or lower. New features may cost more.** GoPro Webcam has not been measured yet; do that first, with the same camera, in OBS, beside the same game, counting helper processes. Targets, not yet measured: under 3% GPU and under 3% CPU at 1080p. Replace the MJPEG preview, use the hardware video decoder, and stop the preview when the window is hidden.
+- **Low load is a main rule:** the user streams and plays games at the same time and does not want much GPU work. No AI upscaling, background blur or face tracking. **On everything GoPro Webcam also does, the load must be equal or lower. New features may cost more.** GoPro Webcam has not been measured yet; do that with the same camera, in OBS, beside the same game, counting helper processes. Targets: under 3% GPU and under 3% CPU at 1080p. Replace the MJPEG preview, use the hardware video decoder, and stop the preview when the window is hidden.
 
 ### Live video, measured on the real camera
 
@@ -58,28 +58,25 @@ Design: `design/webcam.html`, clickable, with working picture controls on a draw
 
 1. **Done:** two tabs, webcam channel (lens, 1080p or 720p, light flicker), recording to this computer, simulated webcam, new name.
 2. **Works in OBS with the real camera** (2026-12-29), through our own Windows 11 virtual camera. See "The camera for other apps". Still to do: Zoom, unplugging while OBS is open, and the load comparison with GoPro Webcam.
-3. **Built (2026-12-29):** lens, light flicker, tray icon, automatic reconnect, remembered choices, zoom, position, rotate, mirror, freeze, presets with hotkeys, start with Windows. See "Position and freeze" and "Hotkeys and start with Windows". Still to do: measure the load beside a game.
+3. **Built (2026-12-29):** lens, light flicker, tray icon, automatic reconnect, remembered choices, zoom, position, rotate, mirror, freeze, presets with hotkeys, start with Windows. See "Position and freeze" and "Hotkeys and start with Windows". The load beside a game is measured, see "Measured load".
 4. **Built (2026-12-29):** color, grading wheels and curve, filters, `.cube` files, sharpening, compare, automatic fix, white picker. See "Colors".
 5. **Done (2026-12-29):** installer, website with the kayak demo, README, comparison, About page, updater, public repository. Still open: the first release, a green cloud build, Mac.
 
-Targets, not measured: installer under 10 MB, memory under 60 MB with the window closed, under 3% CPU and GPU. Every step needs unit and automated tests, including a load test.
+Targets (results in "Measured load"): installer under 10 MB, memory under 60 MB with the window closed, under 3% CPU and GPU. Every step needs unit and automated tests, including a load test.
 
 ### Cloud builds
 
-**Still red on GitHub** in the last run (52538674371, commit 958875a). One test failed on each system. Both causes are fixed here, but **not confirmed in the cloud until these changes are pushed**:
+**Windows** is `build.yml`, on every push. **The Mac** has its own workflow, `mac.yml`, started by hand only (Actions, "Build Mac", "Run workflow"), on the user's word (2026-12-30): GitHub often has no free Mac and then cancels the job, which made every build look failed. Run it when working on Mac support. Of the Mac jobs on 2026-12-29 that got a computer, the first passed and two failed in the browser tests, the last because the website's theme test ran out of time. The fix for that (less motion in the demo) has not run on a Mac.
 
-- **Windows:** the "unplugged" simulated camera kept sending. Chocolatey's `ffmpeg.exe` is only a launcher, and ending it left the real FFmpeg running. It was a bug in the simulator, not a slow computer. `crates/sim/tests/launcher.rs` repeats it.
-- **Mac:** the website's theme test ran out of time. The likely cause is the demo's animation, drawn by the processor there. The website tests now ask for less motion; one test covers the motion itself.
-
-In the cloud (`CI` set) the browser tests run two at a time and wait longer. On Windows they have never got their turn there, because `cargo test` failed first, so they may show something new.
+In the cloud (`CI` set) the browser tests run two at a time and wait longer.
 
 ## Status
 
 **In short.** Done: everything in "Plan and design", tested on the simulated camera; the code and website are public. Left: a try on the real camera, then the first release. Nobody can download an installer yet.
 
-- The newest installer is `target/release/bundle/nsis/Better GoCam_0.1.0_x64-setup.exe`, built 2026-12-29 with everything described here, tray dot and older cameras included. The user has not said that they installed it. Ignore `GoPro Studio_0.1.0_x64-setup.exe` beside it; it is an old build.
+- The newest installer is `target/release/bundle/nsis/Better GoCam_0.1.0_x64-setup.exe`, built 2026-12-29 with everything described here, tray dot and older cameras included. **Installed on this PC** and in use since 2026-12-29 22:07. Ignore `GoPro Studio_0.1.0_x64-setup.exe` beside it; it is an old build.
 - Both tabs are built and pass on the simulated camera. The camera for other apps is installed on this PC and works in OBS 32 with the real HERO12.
-- **The new webcam code has not run on the real camera.** The same commands in the same order did work there from the probe scripts. Check with the real-camera tests below.
+- **The webcam runs on the real camera in real use.** On 2026-12-30 the installed app had run for over 4 hours while the user streamed from OBS, with the camera on Narrow, zoom 1.1 and the Natural filter, and the camera did not report overheating. This was read from the processes, the settings, the camera's status and OBS's log; asked about freezes, delay and wrong colors on the stream, the user said it **looks good** (2026-12-30).
 - Recording to the memory card is **blocked on the real camera** (see "Open problem"). Recording to this computer should not be affected, because it never uses the shutter.
 - The live picture stays H.264. The window decodes it with WebCodecs, and `crates/service/src/mp4.rs` repacks a recording as `.mp4`. The camera stops about two seconds after the last viewer (window, recording or other app) leaves. Not confirmed: that a minimized desktop window counts as hidden.
 - The user approved the look of `design/webcam.html`, Rust + Tauri, and releases for **Windows and Mac**.
@@ -91,7 +88,7 @@ How the tabs work (`crates/service/src/engine.rs`):
 - `Mode` is `webcam`, `record` (memory card) or `computer`. The first and last share the webcam channel, so switching between them does not restart the picture.
 - The webcam needs USB control off, camera settings need it on. Changing light flicker leaves webcam mode for a moment, sets it, and returns.
 - Tabs are locked while recording. If the camera is already recording when the app connects, the app opens on Recording and does not interrupt it.
-- Recording here (`saver.rs`) writes the stream untouched to `GoCam DATE TIME.ts`, then repacks it as `.mp4` with our own code (`mp4.rs`), so users need no FFmpeg. Picture and sound are not changed. After lost packets the picture stands still until the next key picture and sound stays in step. If the stream is something `mp4.rs` does not know, FFmpeg is tried if it is installed; otherwise the `.ts` stays. The `.ts` also survives a crash. **`mp4.rs` has not seen a recording from the real camera**, only the simulated one and files made by FFmpeg. Unplugging the camera or closing the app saves what was recorded.
+- Recording here (`saver.rs`) writes the stream untouched to `GoCam DATE TIME.ts`, then repacks it as `.mp4` with our own code (`mp4.rs`), so users need no FFmpeg. Picture and sound are not changed. After lost packets the picture stands still until the next key picture and sound stays in step. If the stream is something `mp4.rs` does not know, FFmpeg is tried if it is installed; otherwise the `.ts` stays. The `.ts` also survives a crash. A 6 second recording from the real camera decodes without errors (2026-12-30). Unplugging the camera or closing the app saves what was recorded.
 
 ### Known problems
 
@@ -99,8 +96,23 @@ How the tabs work (`crates/service/src/engine.rs`):
 - The installer is unsigned, so Windows warns.
 - An app that opens the camera while the picture is frozen gets one current picture first.
 - On this PC the window decodes the real stream in software, because the graphics card refuses it there. The picture for other apps does use the card.
-- The load has never been compared with GoPro Webcam, so "equal or lower" is a goal, not a result.
+- Our load is measured (see "Measured load"), but never compared with GoPro Webcam, so "equal or lower" is still a goal, not a result.
 - Never tried: a real update, the installer's request to a running copy to close, uninstalling, Zoom, Meet and Teams, hotkeys inside a full-screen game, start with Windows.
+
+### Fixed on 2026-12-30, found on the real camera
+
+Zoom, mirror or rotate **without** any color change gave other apps a harsh picture with crushed blacks, when the graphics card was used. The 2-step table that changes nothing was read as if it had 33 steps (`paint.rs`). The app's own window was right. The build installed on this PC still has it; the user did not see it, because the Natural filter uses the full table.
+
+### Measured load
+
+Real HERO12, Narrow at 1080p, zoom and filter on, window closed, while streaming from OBS with Valorant open. One minute on 2026-12-30, RTX 3070, 16 logical processors. Percentages are of the whole PC:
+
+| | CPU | GPU 3D | GPU video decoder | Private memory |
+|---|---|---|---|---|
+| better-gocam.exe (no helper processes) | 0.27% | 0.96% | 3.11% | 14 MB |
+| Windows' camera service (FrameServer) | 0.13% | none seen | none seen | 11 MB |
+
+CPU and memory targets are met. GPU 3D is under 3%; the separate decoder unit is just over. Not measured: with the window open, and GoPro Webcam under the same conditions.
 
 ### Open problem: the camera refuses to record
 
@@ -120,11 +132,12 @@ Check afterwards with `cargo test -p camera --test real -- --ignored --test-thre
 | Change resolution to 5.3K; dim frame rates it cannot do | Yes | Yes |
 | Load a preset | Yes, by direct call | Yes |
 | Several settings changed quickly (clicks are queued, `ui/src/queue.ts`) | Not tried | Yes |
-| Webcam tab: lens, quality, light flicker, switching tabs | Not with the app; the commands work | Yes |
-| Record the webcam picture and sound to the PC | Not tried | Yes |
-| Colors, grading, filters, sharpening, in the window and for other apps | **Not tried** | Yes |
+| Webcam tab: lens, quality, light flicker | Yes: all four lenses, 720p, 60 and 50 Hz | Yes |
+| Record the webcam picture and sound to the PC | Yes: 6 s, `.mp4` with sound, decodes without errors | Yes |
+| Colors, grading, filters, sharpening, in the window and for other apps | Filters only: Natural in OBS (user says it looks good), Grayscale measured | Yes |
 | Remembered choices, Linear at start, graphics card switch, tray | Not tried | Yes |
-| Zoom, position, rotate, mirror, freeze, own presets, hotkeys | **Not tried** | Yes |
+| Zoom, position, rotate, mirror, freeze | Yes for other apps: zoom 1.1 in OBS, mirror, half turn and freeze measured | Yes |
+| Own presets, hotkeys | Not tried | Yes |
 | About and updates, up to starting the installer | Needs no camera | Yes, with a local server in place of GitHub |
 | Record to the card, stop, highlight, photo, copy to the PC | **No, camera refuses** | Yes |
 | Live picture while recording | **Unknown** | Assumed |
@@ -230,7 +243,8 @@ Run in this order; the interface must be built first. Do not let cargo build whi
 | `cargo test` | Camera client, service, copying, live picture, against the simulated camera |
 | `cargo build --bins`, then `cd ui && npm run e2e` | The whole app in a browser, against the simulated camera, and the built website |
 | `ui/node_modules/.bin/tauri build --bundles nsis`, then `cd ui && npm run desktop` | The real desktop window and tray, Windows only. If a copy runs from `target/release`, rename its file before building |
-| `cargo test -p camera --test real -- --ignored --test-threads=1` | **Real camera, only on request.** Restores settings; `records_and_stops` leaves one short video on the card |
+| `cargo test -p service --test real -- --ignored --nocapture` | **Real camera, only on request, app closed.** The whole app as another app sees it: lenses, sizes, flicker, colors, mirror, turn, freeze, recording here. About 75 s, restores settings. "No picture" on the first run means Windows' firewall did not know the test program yet: allow it and run again |
+| `cargo test -p camera --test real -- --ignored --test-threads=1` | **Real camera, only on request.** Restores settings; `records_and_stops` leaves one short video on the card (skipped on 2026-12-30, the other two were run) |
 
 Not automated, check by hand: start with Windows (switch it on, sign in again, only the tray icon appears), hotkeys inside a full-screen game, clicking the tray icon and its menu, the installer itself, a real update (also answering No to Windows' question), the links in About, "Show in folder", and anything on a Mac.
 
@@ -413,12 +427,27 @@ Update: the HERO12 option values are now in `fixtures/hero12/settings.json`, cop
 
 ## Next steps
 
-1. Push the fixes under "Cloud builds" and check that run. Fix what is still red.
-2. The user installs the newest installer and tries it on the real camera, in the window and in OBS: presets, colors, zoom, rotate, mirror, freeze, hotkeys, start with Windows. Then check in OBS: close and reopen the app, unplug, two apps at once, Zoom, uninstall removes the camera.
-   Then measure CPU, GPU and memory of all processes against GoPro Webcam (installed on this PC) with the same camera and OBS. Count `svchost` (FrameServer) and the WebView2 helpers too. Run the real-camera tests with the user's OK.
-3. With the user's OK, run the real-camera tests, and record a short clip to this computer.
-4. Solve the open problem above with the user, then check memory card recording. This need not hold up the first release.
-5. Make the first release, `v0.1.0` (see "Make a release"), once the user is happy with step 2, and link `releases/latest/download/better-gocam-setup.exe` from the website ("Get it") and README. Then make a small 0.1.1 and update to it from inside the app to prove that updating works.
+1. Go through "Checks left on the real camera" below with the user, when they are not streaming.
+2. Measure GoPro Webcam (installed on this PC) the same way as in "Measured load", with the same camera, OBS and game, counting its helper processes.
+   Do not build, test or touch the camera while the user is streaming or playing.
+3. Solve the open problem above with the user, then check memory card recording. This need not hold up the first release.
+4. Make the first release, `v0.1.0` (see "Make a release"), once the user is happy with step 1, and link `releases/latest/download/better-gocam-setup.exe` from the website ("Get it") and README. Then make a small 0.1.1 and update to it from inside the app to prove that updating works.
+
+### Checks left on the real camera
+
+By hand, with OBS open. Tick off here and update "What has been checked".
+
+- [ ] Other presets, a grading wheel, sharpening and an added `.cube` file: the window and OBS look the same
+- [ ] Quarter turn and straighten, in OBS
+- [ ] Freeze with the camera unplugged
+- [ ] Hotkeys in Valorant: Ctrl+Alt+F freezes, Ctrl+Alt+1 loads the first own preset (save one first)
+- [ ] Close the app with OBS open, then open it again: the picture comes back
+- [ ] Unplug the camera with OBS open, then plug it in: the picture comes back
+- [ ] OBS and Zoom use the camera at the same time
+- [ ] Record a longer clip to this computer: sound stays in step
+- [ ] Start with Windows: after signing in again, only the tray icon appears
+- [ ] Load with the app's window open
+- [ ] Last: uninstalling removes the camera from Windows; then install again
 
 ## Other camera models
 
@@ -435,9 +464,8 @@ The app never checks the model. Read from GoPro's `openapi.json` on 2026-12-29 (
 The user wants v0.1.0 to wait for the camera support above, then testing, then the release. A **draft** v0.1.0 exists on GitHub, built from the older commit a3fef1d: **do not publish it**. Delete it and the tag `v0.1.0`, commit, tag again. Release notes are in `docs/release-0.1.0.md`; README and website are corrected. The download link for README and website is on the local branch `download-link` (not on GitHub). Put it on `main` once the release is public, not before.
 
 - **Tray:** a red dot and "camera connected" while a camera is connected (`red_dot`, `show_connection`). Seen by the user in the real tray; they found it too big, so it is smaller now and in the top right corner, as they asked. Three new logos were offered and the user kept the old one.
-- **Cloud, Windows:** everything passes except the desktop window test (last run 52558623370, commit 73a5225). The window's browser part starts there without the test's port 9433. The cloud computer runs as administrator, which is probably why it ignores `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` (not confirmed). `build.yml` now also sets the port in the registry, on the cloud computer only. **Not tried in the cloud yet.** The Mac job found no free computer again.
+- **Cloud, Windows:** everything passes, the desktop window test included (run 52564880159, commit db74761). That test needed its port 9433 set in the registry by `build.yml`: the window's browser part ignored `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` there, probably because the cloud computer runs as administrator.
 - **Tests:** on 2026-12-29 the full default suite passed on this PC, including the smaller dot and the side panel: 127 Rust, 56 interface, 50 browser and the desktop window. The color wheel test failed now and then (3 of 12) because it measured the popup while it was sliding in; it now waits for that to end (40 of 40). The mirror and freeze test failed now and then because something in the test picture crosses the spots it reads; it now takes the middle of five pictures.
-- **Cloud, Mac:** GitHub had no free machine three times, so nothing is confirmed there.
 
 ## Open questions, to be answered on the real camera
 

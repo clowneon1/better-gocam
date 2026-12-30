@@ -115,10 +115,10 @@ fn damaged_video_does_not_break_the_decoder() {
 }
 
 /// A detailed clip, decoded with a look. Gives the last picture, without gaps, and the time each took.
-fn graded(gpu: bool, look: look::Look, view: look::View, clip: &[Vec<u8>]) -> Option<(Vec<u8>, Vec<u8>, f64)> {
+fn graded(gpu: bool, look: look::Look, view: look::View, size: usize, clip: &[Vec<u8>]) -> Option<(Vec<u8>, Vec<u8>, f64)> {
     let _media = Media::start().unwrap();
     let mut d = match Decoder::new(gpu) { Ok(d) => d, Err(_) if gpu => return None, Err(e) => panic!("{e}") };
-    d.set_grade(Some(std::sync::Arc::new(look::Grade::new(look.table(look::SIZE, None), look.sharp))));
+    d.set_grade(Some(std::sync::Arc::new(look::Grade::new(look.table(size, None), look.sharp))));
     d.set_place(view.place());
     let (mut last, t) = ((vec![], vec![]), std::time::Instant::now());
     for (i, f) in clip.iter().enumerate() {
@@ -135,15 +135,18 @@ fn the_graphics_card_and_the_processor_give_the_same_picture() {
     let o = Command::new("ffmpeg").args(["-v", "error", "-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=25:d=0.4", "-vf", "gblur=3,scale=out_range=pc:out_color_matrix=bt709,format=yuvj420p", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-qp", "12", "-x264-params", "slices=1:aud=1", "-color_range", "pc", "-f", "h264", "-"]).output().expect("ffmpeg");
     let clip = frames(&o.stdout);
     let straight = look::View::default();
-    for (look, view) in [
-        (look::Look::default(), straight),
-        (look::Look { exp: 0.2, con: 0.3, warm: -0.3, sat: 0.2, sharp: 0.6, w: [[-0.4, 0.2, 0.], [0.; 3], [0.3, 0., 0.1]], filter: "teal-orange".into(), mix: 0.7, ..Default::default() }, straight),
-        (look::Look { filter: "mono".into(), ..Default::default() }, straight),
-        (look::Look::default(), look::View { zoom: 1.8, x: 0.4, y: -0.3, tilt: 6., turn: 0, mirror: true }),
-        (look::Look::default(), look::View { turn: 1, ..straight }),
+    let full = look::SIZE;
+    for (look, view, size) in [
+        (look::Look::default(), straight, full),
+        (look::Look { exp: 0.2, con: 0.3, warm: -0.3, sat: 0.2, sharp: 0.6, w: [[-0.4, 0.2, 0.], [0.; 3], [0.3, 0., 0.1]], filter: "teal-orange".into(), mix: 0.7, ..Default::default() }, straight, full),
+        (look::Look { filter: "mono".into(), ..Default::default() }, straight, full),
+        (look::Look::default(), look::View { zoom: 1.8, x: 0.4, y: -0.3, tilt: 6., turn: 0, mirror: true }, full),
+        (look::Look::default(), look::View { turn: 1, ..straight }, full),
+        // Moved without a color change: the app then uses the smallest table there is.
+        (look::Look::default(), look::View { mirror: true, ..straight }, 2),
     ] {
-        let (cy, cuv, cpu) = graded(false, look.clone(), view, &clip).unwrap();
-        let Some((gy, guv, gpu)) = graded(true, look, view, &clip) else { eprintln!("no graphics decoder here"); return };
+        let (cy, cuv, cpu) = graded(false, look.clone(), view, size, &clip).unwrap();
+        let Some((gy, guv, gpu)) = graded(true, look, view, size, &clip) else { eprintln!("no graphics decoder here"); return };
         println!("each picture: processor {cpu:.1} ms, graphics card {gpu:.1} ms, waiting included");
         for (what, a, b) in [("brightness", &cy, &gy), ("color", &cuv, &guv)] {
             assert_eq!(a.len(), b.len());

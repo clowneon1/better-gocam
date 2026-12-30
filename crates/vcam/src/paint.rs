@@ -1,6 +1,6 @@
 //! Changes colors, sharpness and position on the graphics card: two small drawing steps for each picture.
 
-use look::{Grade, Place, SIZE};
+use look::{Grade, Place};
 use std::sync::Arc;
 use windows::{core::*, Win32::{Foundation::*, Graphics::{Direct3D::{Fxc::*, *}, Direct3D11::*, Dxgi::Common::*}}};
 
@@ -98,7 +98,7 @@ impl Painter {
             self.load(g)?;
             let (c, s) = (&self.context, self.sized.as_ref().ok_or(E_FAIL)?);
             c.CopySubresourceRegion(&s.source, 0, 0, 0, 0, t, index, None);
-            let numbers = [1. / w as f32, 1. / h as f32, g.sharp, full as u8 as f32, seen.0 as f32 / w as f32, seen.1 as f32 / h as f32, SIZE.max(g.table.n) as f32, 0., at[0], at[1], at[2], 0., at[3], at[4], at[5], 0.];
+            let numbers = [1. / w as f32, 1. / h as f32, g.sharp, full as u8 as f32, seen.0 as f32 / w as f32, seen.1 as f32 / h as f32, g.table.n as f32, 0., at[0], at[1], at[2], 0., at[3], at[4], at[5], 0.];
             c.UpdateSubresource(&self.numbers, 0, None, numbers.as_ptr() as _, 0, 0);
             c.IASetInputLayout(None);
             c.IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);

@@ -25,10 +25,10 @@
 | Connects by itself over USB | Real camera |
 | Live webcam picture in 1080p | Real camera |
 | Shows up as a camera in OBS | Real camera |
-| Presets, color, grading and filters | Simulated camera only |
-| Zoom, move, rotate, mirror, freeze | Simulated camera only |
+| Lenses, filters, zoom, rotate, mirror, freeze | Real camera |
+| Color sliders, grading, sharpness and `.cube` files | Simulated camera only |
 | Saved presets and hotkeys | Simulated camera only |
-| Record the webcam picture and sound to the computer | Simulated camera only |
+| Record the webcam picture and sound to the computer | Real camera |
 | Record on the memory card and copy the file | Simulated camera only |
 | HERO9, HERO10 and HERO11 | Simulated camera only |
 | HERO13 | Not tested yet |
