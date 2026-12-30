@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -8,7 +8,10 @@ import { join, resolve } from 'node:path';
 test.skip(process.platform !== 'win32', 'The installer is for Windows');
 const hooks = resolve(import.meta.dirname, '../../src-tauri/camera.nsh');
 // `tauri build` downloads it, and the desktop tests need that build anyway.
-const makensis = join(process.env.LOCALAPPDATA ?? '', 'tauri/NSIS/makensis.exe');
+// The folder is NSIS-3.13 or later; older versions of tauri called it NSIS, and it may still be there.
+const tools = join(process.env.LOCALAPPDATA ?? '', 'tauri');
+const nsis = existsSync(tools) ? readdirSync(tools).filter(d => /^NSIS(-[\d.]+)?$/.test(d)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).at(-1) : undefined;
+const makensis = join(tools, nsis ?? 'NSIS', 'makensis.exe');
 let dir = '';
 test.beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'studio-installer-')); });
 test.afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }));
