@@ -3,6 +3,31 @@
 ; The number is CLSID_CAMERA in crates/vcam/src/source.rs. A test compares them.
 !define CAMERA "Software\Classes\CLSID\{7D1C2F0E-5B0A-4C1E-9D4E-2A6B8F3C71E5}"
 
+; The camera needs MFCreateVirtualCamera, which came with Windows 11 (build 22000). A test sets another number.
+!include LogicLib.nsh
+!include WinVer.nsh
+!ifndef CAMERA_BUILD
+  !define CAMERA_BUILD 22000
+!endif
+
+; Asked before the first page. Not in silent installs, which have no window, nor in updates started by the app (/P).
+!define MUI_CUSTOMFUNCTION_GUIINIT WarnOldWindows
+Function WarnOldWindows
+  ${IfNot} ${AtLeastBuild} ${CAMERA_BUILD}
+    ${GetParameters} $0
+    ClearErrors
+    ${GetOptions} $0 "/P" $1
+    ${If} ${Errors}
+      MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "OBS, Zoom and other apps will not see this camera on your version of Windows. That needs Windows 11.$\r$\n$\r$\nDo you want to install Better GoCam anyway?" IDOK +2
+        Quit
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
+
+; An old vcam.old still in use is deleted at the next restart, whenever that is. The new version works without it,
+; so the last page must not ask the user to restart the computer.
+!define MUI_FINISHPAGE_NOREBOOTSUPPORT
+
 !macro NSIS_HOOK_PREINSTALL
   ; Over an older version: let a running copy finish and release the camera, instead of ending it by force.
   IfFileExists "$INSTDIR\better-gocam.exe" 0 +3

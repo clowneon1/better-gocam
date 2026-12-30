@@ -144,7 +144,7 @@ Check afterwards with `cargo test -p camera --test real -- --ignored --test-thre
 | Set the clock | Not tried, needs the user's OK | Yes |
 | Unplugged, hot, no card, cut download | Not tried | Yes |
 
-All default tests passed on 2026-12-29 on Windows: 56 interface unit, 127 Rust, 50 browser (app and website), and the desktop window test (tray, remembered choices, real hotkey presses, closing for an update). The simulated picture is full range BT.709 like the real one. The installer is about 3.4 MB. The real-camera tests have not been run with this version. `VirtualCamera::start` and `src-tauri/camera.nsh` have no automated run, because they need administrator rights: check them by hand by installing.
+All default tests passed on 2026-12-30 on Windows: 56 interface unit, 127 Rust, 51 browser (app and website), the desktop window test (tray, remembered choices, real hotkey presses, closing for an update) and 3 installer tests. The simulated picture is full range BT.709 like the real one. The installer is about 3.4 MB. The real-camera tests have not been run with this version. `VirtualCamera::start` and `src-tauri/camera.nsh` have no automated run, because they need administrator rights: check them by hand by installing.
 
 ### Colors
 
@@ -206,6 +206,8 @@ Closing the window removes it from memory; the app stays in the tray and other a
 ### The camera for other apps (`crates/vcam`)
 
 - `vcam.dll` is loaded by Windows' camera service (FrameServer). The app registers it with `MFCreateVirtualCamera`, lifetime System, so it **stays in Windows when the app closes** (plain grey). With lifetime Session, OBS froze when the app closed and did not recover on reopening. The uninstaller runs `better-gocam.exe --remove-camera`. The installer puts the file in Program Files and under HKLM (`src-tauri/camera.nsh`), so it is per machine.
+- **Windows 10:** `MFCreateVirtualCamera` does not exist there, so other apps cannot see the camera. The installer says so before its first page and offers Cancel (`WarnOldWindows` in `camera.nsh`, below build 22000). Silent installs and updates from the app skip it. A DirectShow filter would add Windows 10; decided against for now (2026-12-30). Nothing has been tried on a real Windows 10 PC; the tests make this computer count as too old.
+- **No restart:** when Windows still holds the old `vcam.dll` during an update, it is renamed and deleted at the next restart, whenever that is. The installer's last page used to ask for a restart because of this; it no longer does. v0.1.0 has neither this nor the Windows 10 warning.
 - The service side creates shared memory (`Global\\BetterGoCam`) while an app has the camera open. That tells `crates/service/src/output.rs` to decode (graphics card first, processor as fallback) and write NV12 pictures. Nobody looking means no decoding.
 - GoPro sends full range color. It is converted to the 16 to 235 range webcam apps expect.
 - Offered sizes: 1080p and 720p, NV12, 30 fps. Measured: 0.5 ms to put and 0.9 ms to take a 1080p picture; 4 ms to enlarge 720p.
@@ -242,11 +244,11 @@ Run in this order; the interface must be built first. Do not let cargo build whi
 | `cd ui && npm run build` | Type check and build |
 | `cargo test` | Camera client, service, copying, live picture, against the simulated camera |
 | `cargo build --bins`, then `cd ui && npm run e2e` | The whole app in a browser, against the simulated camera, and the built website |
-| `ui/node_modules/.bin/tauri build --bundles nsis`, then `cd ui && npm run desktop` | The real desktop window and tray, Windows only. If a copy runs from `target/release`, rename its file before building |
+| `ui/node_modules/.bin/tauri build --bundles nsis`, then `cd ui && npm run desktop` | The real desktop window and tray, and the installer's Windows 10 warning and last page (`installer.spec.ts`: a small installer built around `camera.nsh`, it installs nothing), Windows only. If a copy runs from `target/release`, rename its file before building |
 | `cargo test -p service --test real -- --ignored --nocapture` | **Real camera, only on request, app closed.** The whole app as another app sees it: lenses, sizes, flicker, colors, mirror, turn, freeze, recording here. About 75 s, restores settings. "No picture" on the first run means Windows' firewall did not know the test program yet: allow it and run again |
 | `cargo test -p camera --test real -- --ignored --test-threads=1` | **Real camera, only on request.** Restores settings; `records_and_stops` leaves one short video on the card (skipped on 2026-12-30, the other two were run) |
 
-Not automated, check by hand: start with Windows (switch it on, sign in again, only the tray icon appears), hotkeys inside a full-screen game, clicking the tray icon and its menu, the installer itself, a real update (also answering No to Windows' question), the links in About, "Show in folder", and anything on a Mac.
+Not automated, check by hand: start with Windows (switch it on, sign in again, only the tray icon appears), hotkeys inside a full-screen game, clicking the tray icon and its menu, the installer itself (its warning and last page are automated), the warning on a real Windows 10 PC, a real update (also answering No to Windows' question), the links in About, "Show in folder", and anything on a Mac.
 
 ## Public repository and website
 
