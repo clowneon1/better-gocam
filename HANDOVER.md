@@ -60,7 +60,7 @@ Design: `design/webcam.html`, clickable, with working picture controls on a draw
 2. **Works in OBS with the real camera** (2026-12-29), through our own Windows 11 virtual camera. See "The camera for other apps". Still to do: Zoom, unplugging while OBS is open, and the load comparison with GoPro Webcam.
 3. **Built (2026-12-29):** lens, light flicker, tray icon, automatic reconnect, remembered choices, zoom, position, rotate, mirror, freeze, presets with hotkeys, start with Windows. See "Position and freeze" and "Hotkeys and start with Windows". The load beside a game is measured, see "Measured load".
 4. **Built (2026-12-29):** color, grading wheels and curve, filters, `.cube` files, sharpening, compare, automatic fix, white picker. See "Colors".
-5. **Done (2026-12-29):** installer, website with the kayak demo, README, comparison, About page, updater, public repository. Public release v0.1.0 on 2026-12-30. Still open: Mac.
+5. **Done (2026-12-29):** installer, website with the kayak demo, README, comparison, About page, updater, public repository. Public releases v0.1.0 and v0.1.1 on 2026-12-30. Still open: Mac.
 
 Targets (results in "Measured load"): installer under 10 MB, memory under 60 MB with the window closed, under 3% CPU and GPU. Every step needs unit and automated tests, including a load test.
 
@@ -72,9 +72,9 @@ In the cloud (`CI` set) the browser tests run two at a time and wait longer.
 
 ## Status
 
-**In short.** Done: everything in "Plan and design", tested on the simulated camera; the code and website are public. v0.1.0 is public. Left: the remaining checks on the real camera, and a first real update.
+**In short.** Done: everything in "Plan and design", tested on the simulated camera; the code and website are public. v0.1.1 is public. Left: the remaining checks on the real camera, and a first real update.
 
-- **Installed on this PC:** a build from 2026-12-29 21:54, before v0.1.0. Both say 0.1.0, so the app will not offer the public one as an update. Ignore `GoPro Studio_0.1.0_x64-setup.exe` beside it; it is an old build.
+- **Installed on this PC:** a build from 2026-12-29 21:54, before v0.1.0. It says 0.1.0, so it should offer v0.1.1. The user wants to try that update; result not known yet. Ignore `GoPro Studio_0.1.0_x64-setup.exe` beside it; it is an old build.
 - Both tabs are built and pass on the simulated camera. The camera for other apps is installed on this PC and works in OBS 32 with the real HERO12.
 - **The webcam runs on the real camera in real use.** On 2026-12-30 the installed app had run for over 4 hours while the user streamed from OBS, with the camera on Narrow, zoom 1.1 and the Natural filter, and the camera did not report overheating. This was read from the processes, the settings, the camera's status and OBS's log; asked about freezes, delay and wrong colors on the stream, the user said it **looks good** (2026-12-30).
 - Recording to the memory card is **blocked on the real camera** (see "Open problem"). Recording to this computer should not be affected, because it never uses the shutter.
@@ -189,8 +189,8 @@ Taken over from the user's agentpaw (`desktop-pet`), at their request, so that p
 The updater only sees published releases, so nothing reaches users before step 4.
 
 1. Set the new version under `[workspace.package]` in `Cargo.toml`. It is the only place (`tauri.conf.json` has none on purpose). Run a build so that `Cargo.lock` follows, then commit and push.
-2. `git tag v0.2.0 && git push origin v0.2.0`. `.github/workflows/release.yml` tests, builds and makes a **draft** release. Used for v0.1.0.
-3. In the draft, write one line per change (`- **Bold start.** Rest.`) above any heading. The app shows those lines as "What's new".
+2. `git tag v0.2.0 && git push origin v0.2.0`. `.github/workflows/release.yml` tests, builds and makes a **draft** release. Used for v0.1.0 and v0.1.1. It does not run the browser and desktop tests: wait for the Build run of the same commit too.
+3. In the draft, write one line per change (kept as `docs/release-VERSION.md`) (`- **Bold start.** Rest.`) above any heading. The app shows those lines as "What's new".
 4. Install the draft's file and try it, then publish the draft. `better-gocam-setup.exe` in it is the same file under a name for lasting links.
 
 ### Settings that are remembered
@@ -433,7 +433,7 @@ Update: the HERO12 option values are now in `fixtures/hero12/settings.json`, cop
 2. Measure GoPro Webcam (installed on this PC) the same way as in "Measured load", with the same camera, OBS and game, counting its helper processes.
    Do not build, test or touch the camera while the user is streaming or playing.
 3. Solve the open problem above with the user, then check memory card recording. This need not hold up the first release.
-4. Install the public v0.1.0 on this PC (replaces the build with the crushed blacks). Then make a small 0.1.1 and update to it from inside the app to prove that updating works.
+4. The user updates the copy on this PC to v0.1.1 from inside the app (also replaces the build with the crushed blacks). Check: the app closes, comes back as 0.1.1 without asking for a restart, and OBS still shows the camera.
 
 ### Checks left on the real camera
 
@@ -463,7 +463,9 @@ The app never checks the model. Read from GoPro's `openapi.json` on 2026-12-29 (
 
 ## Where the release stands
 
-**v0.1.0 is public since 2026-12-30** (commit 5d25aa5): https://github.com/clowneon1/better-gocam/releases/tag/v0.1.0. README and website link to it. Its checksum was compared after downloading, and the same commit passed all default tests here and in the cloud. **This exact installer has not been installed on a PC yet**; an earlier build with the same installer script was. The outdated draft is kept as "Old 0.1.0 draft, do not publish"; ask the user before deleting it.
+**v0.1.1 is public since 2026-12-30** (tag at commit 149e97b): https://github.com/clowneon1/better-gocam/releases/tag/v0.1.1. It adds the Windows 10 warning and drops the restart question. The public download matches the checked draft (SHA-256), and the updater's own code found and downloaded it from GitHub. **This installer has not been installed on a PC yet.** The Build run of the tag failed only because the new installer tests looked for `makensis` in the wrong folder; fixed in later commits that change tests only, which pass in the cloud. One installer test run failed once on this PC before the tests were made steadier; the cause was not found and it has not come back.
+
+**v0.1.0 is public since 2026-12-30** (commit 5d25aa5): https://github.com/clowneon1/better-gocam/releases/tag/v0.1.0. README and website always link to the newest release. Its checksum was compared after downloading, and the same commit passed all default tests here and in the cloud. **This exact installer has not been installed on a PC yet**; an earlier build with the same installer script was. The outdated draft is kept as "Old 0.1.0 draft, do not publish"; ask the user before deleting it.
 
 - **Tray:** a red dot and "camera connected" while a camera is connected (`red_dot`, `show_connection`). Seen by the user in the real tray; they found it too big, so it is smaller now and in the top right corner, as they asked. Three new logos were offered and the user kept the old one.
 - **Cloud, Windows:** everything passes, the desktop window test included (run 52564880159, commit db74761). That test needed its port 9433 set in the registry by `build.yml`: the window's browser part ignored `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` there, probably because the cloud computer runs as administrator.
