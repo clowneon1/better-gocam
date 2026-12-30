@@ -4,7 +4,7 @@ members = ["crates/camera", "crates/sim", "crates/look", "crates/vcam", "crates/
 default-members = ["crates/camera", "crates/sim", "crates/look", "crates/vcam", "crates/service"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 
 [workspace.dependencies]
