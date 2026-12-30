@@ -14,7 +14,7 @@ const nsis = existsSync(tools) ? readdirSync(tools).filter(d => /^NSIS(-[\d.]+)?
 const makensis = join(tools, nsis ?? 'NSIS', 'makensis.exe');
 let dir = '';
 test.beforeAll(() => { dir = mkdtempSync(join(tmpdir(), 'studio-installer-')); });
-test.afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }));
+test.afterAll(() => { try { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch { /* Windows may hold a closed program a little longer */ } });
 
 /** `oldWindows` asks for a Windows newer than any, so this computer counts as too old. */
 function build(name: string, oldWindows: boolean) {
@@ -59,6 +59,8 @@ const start = (exe: string, ...args: string[]) => {
   const exited = new Promise(r => p.once('exit', r));
   return { pid: p.pid!, exited, kill: async () => { p.kill(); await exited; } };
 };
+/** Answers the warning, again if Windows lost the first press. */
+const answer = (pid: number, button: 'OK' | 'Cancel') => expect.poll(() => { look(pid, button); return look(pid); }, { timeout: 20_000 }).not.toContain(warning);
 const warning = 'That needs Windows 11', finished = 'Completing Installer test Setup';
 
 test('on Windows 10 the installer warns first, and Cancel installs nothing', async () => {
@@ -66,7 +68,7 @@ test('on Windows 10 the installer warns first, and Cancel installs nothing', asy
   try {
     await expect.poll(() => look(p.pid), { timeout: 20_000 }).toContain(warning);
     expect(it.installed()).toBe(false);
-    look(p.pid, 'Cancel');
+    await answer(p.pid, 'Cancel');
     await p.exited;
     expect(it.installed()).toBe(false);
   } finally { await p.kill(); }
@@ -76,7 +78,7 @@ test('on Windows 10 OK installs, and the last page does not ask for a restart', 
   const it = build('ok', true), p = start(it.exe);
   try {
     await expect.poll(() => look(p.pid), { timeout: 20_000 }).toContain(warning);
-    look(p.pid, 'OK');
+    await answer(p.pid, 'OK');
     await expect.poll(() => look(p.pid), { timeout: 20_000 }).toContain(finished);
     expect(look(p.pid)).not.toMatch(/reboot|restart/i);
     expect(it.installed()).toBe(true);
